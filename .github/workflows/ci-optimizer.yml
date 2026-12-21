@@ -1,0 +1,28 @@
+name: CI Optimizer
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  optimize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: shiftline-tw/ci-optimizer@v1
+        id: optimizer
+        with:
+          fail-on-high: 'true'
+      - name: Comment findings
+        if: steps.optimizer.outputs.total-findings > 0
+        run: |
+          echo "### CI Optimizer Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Found **${{ steps.optimizer.outputs.total-findings }}** optimization opportunities." >> $GITHUB_STEP_SUMMARY
+          echo "Estimated savings: **${{ steps.optimizer.outputs.estimated-savings-seconds }}s** per run." >> $GITHUB_STEP_SUMMARY
