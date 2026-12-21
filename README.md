@@ -58,6 +58,16 @@ pip install ci-optimizer
 curl -sL https://raw.githubusercontent.com/shiftline-tw/ci-optimizer/main/analyzer.py | python3 - .github/workflows/
 ```
 
+**pre-commit hook** (auto-check on every commit):
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/shiftline-tw/ci-optimizer
+    rev: v0.1.0
+    hooks:
+      - id: ci-optimizer
+```
+
 **Analyze any GitHub repo remotely:**
 ```bash
 ./analyze-repo.sh facebook/react
@@ -138,6 +148,8 @@ We ran CI Optimizer against some of the most popular open-source projects:
 
 | Project | Findings | High | Estimated Savings |
 |---|---|---|---|
+| **microsoft/vscode** | 391 | 70 | ~188 min/run |
+| **nodejs/node** | 187 | 26 | ~50 min/run |
 | **facebook/react** | 95 | 14 | ~20 min/run |
 | **vercel/next.js** | 39 | 3 | ~10 min/run |
 | **django/django** | 8 | 1 | ~2 min/run |
