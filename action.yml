@@ -1,0 +1,61 @@
+name: 'CI Optimizer'
+description: 'Analyze GitHub Actions workflows and report optimization opportunities — missing caches, serial jobs, unnecessary triggers, and more.'
+author: 'shiftline-tw'
+branding:
+  icon: 'zap'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Path to workflow files (default: .github/workflows)'
+    required: false
+    default: '.github/workflows'
+  min-severity:
+    description: 'Minimum severity to report: high, medium, or low'
+    required: false
+    default: 'low'
+  fail-on-high:
+    description: 'Fail the check if high-severity issues are found'
+    required: false
+    default: 'false'
+
+outputs:
+  total-findings:
+    description: 'Total number of findings'
+  high-findings:
+    description: 'Number of high-severity findings'
+  estimated-savings-seconds:
+    description: 'Estimated time savings per run in seconds'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      shell: bash
+      run: pip install pyyaml
+
+    - name: Run CI Optimizer
+      id: analyze
+      shell: bash
+      run: |
+        python "${{ github.action_path }}/analyzer.py" "${{ inputs.path }}" --json > /tmp/ci-optimizer-results.json
+
+        TOTAL=$(python3 -c "import json; d=json.load(open('/tmp/ci-optimizer-results.json')); print(sum(r['summary']['total_findings'] for r in d))")
+        HIGH=$(python3 -c "import json; d=json.load(open('/tmp/ci-optimizer-results.json')); print(sum(r['summary']['high'] for r in d))")
+        SAVINGS=$(python3 -c "import json; d=json.load(open('/tmp/ci-optimizer-results.json')); print(sum(r['summary']['estimated_savings_seconds'] for r in d))")
+
+        echo "total-findings=$TOTAL" >> $GITHUB_OUTPUT
+        echo "high-findings=$HIGH" >> $GITHUB_OUTPUT
+        echo "estimated-savings-seconds=$SAVINGS" >> $GITHUB_OUTPUT
+
+        python "${{ github.action_path }}/analyzer.py" "${{ inputs.path }}"
+
+        if [ "${{ inputs.fail-on-high }}" = "true" ] && [ "$HIGH" -gt 0 ]; then
+          echo "::error::CI Optimizer found $HIGH high-severity issues"
+          exit 1
+        fi

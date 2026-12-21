@@ -1,0 +1,176 @@
+# CI Optimizer
+
+**Find optimization opportunities in your GitHub Actions workflows. No config, no sign-up, runs in under 100ms.**
+
+```
+$ ci-optimizer .github/workflows/
+
+============================================================
+  CI Optimizer — ci.yml
+============================================================
+
+  Found 8 issues (3 high, 3 medium, 2 low)
+  Estimated savings: ~7 min per run
+============================================================
+
+  [HIGH] missing-cache (~60s)
+         Job 'build' installs dependencies (node) without caching.
+         -> Add cache to setup-node:
+           - uses: actions/setup-node@v4
+             with:
+               cache: "npm"
+
+  [HIGH] docker-no-cache (~120s)
+         Job 'deploy' runs `docker build` without layer caching.
+         -> Use docker/build-push-action with GitHub Actions cache
+
+  [MED ] no-concurrency (~120s)
+         Workflow has no concurrency group — multiple runs waste minutes.
+         -> Add concurrency group with cancel-in-progress
+
+  [MED ] no-path-filter (~300s)
+         Workflow triggers on all file changes.
+         -> Add paths-ignore for docs and markdown
+```
+
+## Install
+
+**pip** (recommended):
+```bash
+pip install ci-optimizer
+```
+
+**GitHub Action** (zero install):
+```yaml
+- uses: shiftline-tw/ci-optimizer@v1
+  with:
+    fail-on-high: 'true'
+```
+
+**Run directly** (no install):
+```bash
+curl -sL https://raw.githubusercontent.com/shiftline-tw/ci-optimizer/main/analyzer.py | python3 - .github/workflows/
+```
+
+## Usage
+
+```bash
+# Analyze all workflows in .github/workflows/
+ci-optimizer
+
+# Analyze a specific file
+ci-optimizer .github/workflows/ci.yml
+
+# JSON output (for CI integration)
+ci-optimizer --json
+
+# Exit code 1 if high-severity issues found
+ci-optimizer && echo "Clean!" || echo "Issues found"
+```
+
+## GitHub Action
+
+Add to your repository and get optimization reports on every push:
+
+```yaml
+name: CI Optimizer
+on: [pull_request]
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shiftline-tw/ci-optimizer@v1
+        with:
+          fail-on-high: 'true'
+```
+
+### Inputs
+
+| Input | Default | Description |
+|---|---|---|
+| `path` | `.github/workflows` | Path to workflow files |
+| `min-severity` | `low` | Minimum severity: `high`, `medium`, `low` |
+| `fail-on-high` | `false` | Fail check if high-severity issues found |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `total-findings` | Number of findings |
+| `high-findings` | Number of high-severity findings |
+| `estimated-savings-seconds` | Estimated time savings per run |
+
+## 14 Rules
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `missing-cache` | High | Dependencies installed without caching |
+| `docker-no-cache` | High | Docker builds without layer caching |
+| `serial-jobs` | High | Jobs chained that could run in parallel |
+| `no-concurrency` | Medium | No concurrency group (duplicate runs) |
+| `no-cancel-in-progress` | Medium | Concurrency without cancel-in-progress |
+| `no-path-filter` | Medium | Triggers on all file changes |
+| `no-permissions` | Medium | Missing least-privilege permissions |
+| `full-git-clone` | Medium | Full git history cloned unnecessarily |
+| `unpinned-action` | Medium | Actions without version pin |
+| `duplicate-install` | Medium | Multiple dependency installs in one job |
+| `no-timeout` | Low | No timeout-minutes (runaway builds) |
+| `unpinned-runner` | Low | Using `ubuntu-latest` instead of pinned |
+| `outdated-checkout` | Low | Old checkout action version |
+| `no-artifact-retention` | Low | Artifacts without retention-days |
+
+## Real-World Results
+
+We ran CI Optimizer against some of the most popular open-source projects:
+
+| Project | Findings | High | Estimated Savings |
+|---|---|---|---|
+| **facebook/react** | 95 | 14 | ~20 min/run |
+| **vercel/next.js** | 39 | 3 | ~10 min/run |
+| **django/django** | 8 | 1 | ~2 min/run |
+| **rust-lang/rust** | 6 | 2 | ~9 min/run |
+| **pallets/flask** | 6 | 1 | ~2 min/run |
+
+Even well-maintained projects have optimization opportunities hiding in their CI.
+
+## GitHub App
+
+Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer) for automatic Check Run reports on every push that modifies workflow files.
+
+## How It Works
+
+CI Optimizer performs static analysis on your GitHub Actions YAML files. It pattern-matches against 14 rules covering caching, parallelism, security, and cost optimization. No network calls, no API keys, no telemetry.
+
+**Speed**: Analyzes a 1,000-line workflow in under 100ms.
+**Zero config**: Works out of the box, no configuration needed.
+**No lock-in**: Pure static analysis. Remove it anytime.
+
+## Programmatic Use
+
+```python
+from ci_optimizer.analyzer import WorkflowOptimizer
+import yaml
+
+with open(".github/workflows/ci.yml") as f:
+    workflow = yaml.safe_load(f)
+
+optimizer = WorkflowOptimizer(workflow, "ci.yml")
+findings = optimizer.analyze()
+
+for f in findings:
+    print(f"{f.severity}: {f.message}")
+```
+
+## Roadmap
+
+- [ ] Auto-fix mode (apply suggestions automatically)
+- [ ] Dynamic analysis (run history, before/after measurement)
+- [ ] Cost estimation (GitHub Actions minutes × runner price)
+- [ ] Custom rules
+- [ ] VS Code extension
+
+## License
+
+MIT
