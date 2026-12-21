@@ -1,0 +1,48 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.11', '3.12', '3.13']
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Run analyzer on test workflow
+        run: python -I analyzer.py test-workflow.yml
+
+      - name: Run analyzer JSON output
+        run: python -I analyzer.py test-workflow.yml --json | python -c "import sys, json; d=json.load(sys.stdin); assert d[0]['summary']['total_findings'] > 0"
+
+      - name: Test package import
+        run: |
+          pip install .
+          ci-optimizer test-workflow.yml
+
+      - name: Self-analyze
+        run: python -I analyzer.py .github/workflows/
