@@ -35,10 +35,15 @@ class WorkflowOptimizer:
             self._check_checkout_version(job_name, job)
             self._check_timeout(job_name, job)
             self._check_runner(job_name, job)
+            self._check_docker_cache(job_name, job)
+            self._check_unpinned_actions(job_name, job)
+            self._check_artifact_retention(job_name, job)
+            self._check_duplicate_install(job_name, job)
         self._check_concurrency()
         self._check_parallelism()
         self._check_trigger_filters()
         self._check_cancel_in_progress()
+        self._check_permissions()
         self.findings.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f.severity])
         return self.findings
 
@@ -205,6 +210,85 @@ class WorkflowOptimizer:
                         suggestion="Remove 'needs' from jobs that don't actually depend on each other's output.",
                         estimated_savings_seconds=180,
                     ))
+
+    def _check_docker_cache(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            uses = self._step_uses(step)
+            if "docker build" in run and "--cache-from" not in run:
+                if not any("docker/build-push-action" in self._step_uses(s) for s in self._get_steps(job)):
+                    self.findings.append(Finding(
+                        rule="docker-no-cache",
+                        severity="high",
+                        message=f"Job '{job_name}' runs `docker build` without layer caching.",
+                        suggestion="Use docker/build-push-action with GitHub Actions cache:\n"
+                                   "  - uses: docker/build-push-action@v6\n    with:\n"
+                                   "      cache-from: type=gha\n      cache-to: type=gha,mode=max",
+                        estimated_savings_seconds=120,
+                        job=job_name,
+                    ))
+                    break
+
+    def _check_unpinned_actions(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if not uses or uses.startswith("./"):
+                continue
+            if "@" not in uses:
+                self.findings.append(Finding(
+                    rule="unpinned-action",
+                    severity="medium",
+                    message=f"Job '{job_name}' uses '{uses}' without version pin.",
+                    suggestion=f"Pin to a specific version: {uses}@v1 (or a SHA for security).",
+                    job=job_name,
+                ))
+            elif uses.endswith("@master") or uses.endswith("@main"):
+                self.findings.append(Finding(
+                    rule="branch-pinned-action",
+                    severity="medium",
+                    message=f"Job '{job_name}' pins '{uses.split('@')[0]}' to a branch (mutable).",
+                    suggestion="Pin to a release tag or commit SHA for reproducibility.",
+                    job=job_name,
+                ))
+
+    def _check_artifact_retention(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if "actions/upload-artifact@" in uses:
+                with_block = step.get("with", {})
+                if not with_block.get("retention-days"):
+                    self.findings.append(Finding(
+                        rule="no-artifact-retention",
+                        severity="low",
+                        message=f"Job '{job_name}' uploads artifacts without setting retention-days (default 90 days).",
+                        suggestion="Add retention-days to save storage costs:\n  with:\n    retention-days: 7",
+                        job=job_name,
+                    ))
+
+    def _check_duplicate_install(self, job_name: str, job: dict):
+        install_count = 0
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            if re.search(r"npm (ci|install)\b", run) or "yarn install" in run or "pnpm install" in run:
+                install_count += 1
+        if install_count >= 2:
+            self.findings.append(Finding(
+                rule="duplicate-install",
+                severity="medium",
+                message=f"Job '{job_name}' runs dependency install {install_count} times.",
+                suggestion="Install dependencies once and reuse across steps.",
+                estimated_savings_seconds=30,
+                job=job_name,
+            ))
+
+    def _check_permissions(self):
+        if "permissions" not in self.workflow:
+            self.findings.append(Finding(
+                rule="no-permissions",
+                severity="medium",
+                message="Workflow has no top-level permissions — defaults to broad read-write access.",
+                suggestion="Add least-privilege permissions:\npermissions:\n  contents: read\n  checks: write",
+            ))
 
     def _check_trigger_filters(self):
         triggers = self.workflow.get("on", self.workflow.get(True, {}))
