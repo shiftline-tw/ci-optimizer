@@ -316,6 +316,14 @@ footer a { color: var(--accent); text-decoration: none; }
   </div>
 </section>
 
+<div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin: 1.5rem 0 0; font-size: 0.78rem; color: var(--fg-muted);">
+  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">pip install</span>
+  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">GitHub Action</span>
+  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">pre-commit</span>
+  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">curl one-liner</span>
+  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">Reusable Workflow</span>
+</div>
+
 <div class="terminal">
   <div class="terminal-bar">
     <div class="terminal-dot r"></div>
@@ -460,9 +468,43 @@ Estimated savings: <span class="ok">~14 min/run</span>
   </div>
 </div>
 
+<h2 class="section-title">Frequently asked questions</h2>
+<div style="display: flex; flex-direction: column; gap: 1rem; margin: 1.5rem 0 3rem;">
+  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">How is this different from GitHub's built-in workflow insights?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">GitHub's insights show you how long each step takes but don't tell you <em>why</em> it's slow or how to fix it. CI Optimizer identifies specific configuration problems — like a missing cache or unnecessary serial dependency — and gives you the exact YAML to paste.</p>
+  </details>
+  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Does it access my source code?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">No. CI Optimizer only reads workflow YAML files in <code>.github/workflows/</code>. It never accesses your source code, secrets, or build artifacts. The CLI version runs entirely offline — your YAML never leaves your machine.</p>
+  </details>
+  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Will it break my CI?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">CI Optimizer is read-only. It analyzes your workflow files and reports findings — it never modifies your workflows. You review each suggestion and decide what to apply.</p>
+  </details>
+  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">How much time/money will it actually save?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">It depends on your workflow complexity. Typical findings save 2-20 minutes per run. At GitHub's Linux rate of $0.008/min, a 10-minute saving on a workflow that runs 50 times/day saves about $120/month. Run the analyzer on your repo to get your specific estimate.</p>
+  </details>
+  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Can I use it with GitLab CI, CircleCI, or other CI systems?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">Currently CI Optimizer focuses on GitHub Actions. Support for other CI systems is on the roadmap. The analysis patterns (caching, parallelism, path filters) apply to any CI system — just the YAML format differs.</p>
+  </details>
+</div>
+
+<div style="text-align: center; padding: 3rem 0; background: var(--bg-alt); border-radius: 10px; margin: 2rem 0;">
+  <h2 style="font-family: var(--ff-display); font-size: 1.5rem; font-weight: 700; text-wrap: balance;">Ready to speed up your CI?</h2>
+  <p style="color: var(--fg-muted); margin: 0.75rem 0 1.5rem; font-size: 0.95rem;">Takes 30 seconds. No sign-up required.</p>
+  <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+    <a href="https://github.com/apps/ci-optimizer" class="btn btn-primary">Install GitHub App</a>
+    <a href="https://github.com/shiftline-tw/ci-optimizer" class="btn btn-secondary">Star on GitHub</a>
+  </div>
+</div>
+
 <footer>
   Built by <a href="https://github.com/shiftline-tw">shiftline-tw</a> &middot;
-  <a href="https://github.com/shiftline-tw/ci-optimizer">GitHub</a>
+  <a href="https://github.com/shiftline-tw/ci-optimizer">GitHub</a> &middot;
+  <a href="https://github.com/shiftline-tw/ci-optimizer/discussions">Community</a>
 </footer>
 
 </div>
