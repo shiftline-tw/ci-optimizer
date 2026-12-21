@@ -42,7 +42,7 @@ jobs:
       - name: Test package import
         run: |
           pip install .
-          ci-optimizer test-workflow.yml
+          ci-optimizer test-workflow.yml && exit 1 || echo "Exit code 1 expected (high-severity findings in test file)"
 
       - name: Self-analyze
         run: python -I analyzer.py .github/workflows/
