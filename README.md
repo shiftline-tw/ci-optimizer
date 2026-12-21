@@ -1,5 +1,9 @@
 # CI Optimizer
 
+[![CI](https://github.com/shiftline-tw/ci-optimizer/actions/workflows/test.yml/badge.svg)](https://github.com/shiftline-tw/ci-optimizer/actions/workflows/test.yml)
+[![GitHub release](https://img.shields.io/github/v/release/shiftline-tw/ci-optimizer)](https://github.com/shiftline-tw/ci-optimizer/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+
 **Find optimization opportunities in your GitHub Actions workflows. No config, no sign-up, runs in under 100ms.**
 
 **[Try the online playground](https://claude.ai/artifact/GeC9xrrQa2CKgoF31aCm1p)** — paste your YAML and get instant results, no install needed.
