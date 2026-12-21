@@ -46,6 +46,11 @@ $ ci-optimizer .github/workflows/
 pip install ci-optimizer
 ```
 
+**npx** (no install, Node.js):
+```bash
+npx ci-optimizer
+```
+
 **GitHub Action** (zero install):
 ```yaml
 - uses: shiftline-tw/ci-optimizer@v1
