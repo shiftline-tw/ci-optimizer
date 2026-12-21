@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""GitHub Actions Workflow Optimizer - Analyzes YAML and suggests speed improvements."""
+
+import yaml
+import sys
+import re
+import json
+from pathlib import Path
+from dataclasses import dataclass, field, asdict
+
+
+@dataclass
+class Finding:
+    rule: str
+    severity: str  # "high", "medium", "low"
+    message: str
+    suggestion: str
+    estimated_savings_seconds: int = 0
+    job: str = ""
+    step: str = ""
+
+
+class WorkflowOptimizer:
+    def __init__(self, workflow: dict, filename: str = ""):
+        self.workflow = workflow
+        self.filename = filename
+        self.findings: list[Finding] = []
+
+    def analyze(self) -> list[Finding]:
+        self.findings = []
+        jobs = self.workflow.get("jobs", {})
+        for job_name, job in jobs.items():
+            self._check_cache(job_name, job)
+            self._check_checkout_depth(job_name, job)
+            self._check_checkout_version(job_name, job)
+            self._check_timeout(job_name, job)
+            self._check_runner(job_name, job)
+            self._check_docker_cache(job_name, job)
+            self._check_unpinned_actions(job_name, job)
+            self._check_artifact_retention(job_name, job)
+            self._check_duplicate_install(job_name, job)
+        self._check_concurrency()
+        self._check_parallelism()
+        self._check_trigger_filters()
+        self._check_cancel_in_progress()
+        self._check_permissions()
+        self.findings.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f.severity])
+        return self.findings
+
+    def _get_steps(self, job: dict) -> list[dict]:
+        return job.get("steps", [])
+
+    def _step_uses(self, step: dict) -> str:
+        return step.get("uses", "")
+
+    def _step_run(self, step: dict) -> str:
+        return step.get("run", "")
+
+    # --- Rules ---
+
+    def _check_cache(self, job_name: str, job: dict):
+        steps = self._get_steps(job)
+        has_cache = False
+        has_setup_with_cache = False
+        pkg_managers = []
+
+        for step in steps:
+            uses = self._step_uses(step)
+            run = self._step_run(step)
+
+            if "actions/cache@" in uses:
+                has_cache = True
+
+            with_block = step.get("with", {})
+            if isinstance(with_block, dict) and with_block.get("cache"):
+                has_setup_with_cache = True
+
+            if "setup-node" in uses and not with_block.get("cache"):
+                pkg_managers.append("node")
+            if "setup-python" in uses and not with_block.get("cache"):
+                pkg_managers.append("python")
+            if "setup-go" in uses and not with_block.get("cache"):
+                pkg_managers.append("go")
+            if "setup-java" in uses and not with_block.get("cache"):
+                pkg_managers.append("java")
+
+            if re.search(r"npm (ci|install)", run) or "yarn install" in run or "pnpm install" in run:
+                if "node" not in pkg_managers:
+                    pkg_managers.append("node")
+            if re.search(r"pip install", run):
+                if "python" not in pkg_managers:
+                    pkg_managers.append("python")
+
+        if not has_cache and not has_setup_with_cache and pkg_managers:
+            managers_str = ", ".join(set(pkg_managers))
+            self.findings.append(Finding(
+                rule="missing-cache",
+                severity="high",
+                message=f"Job '{job_name}' installs dependencies ({managers_str}) without caching.",
+                suggestion=self._cache_suggestion(pkg_managers[0]),
+                estimated_savings_seconds=60,
+                job=job_name,
+            ))
+
+    def _cache_suggestion(self, pkg: str) -> str:
+        suggestions = {
+            "node": 'Add cache to setup-node:\n  - uses: actions/setup-node@v4\n    with:\n      node-version: 20\n      cache: "npm"',
+            "python": 'Add cache to setup-python:\n  - uses: actions/setup-python@v5\n    with:\n      python-version: "3.12"\n      cache: "pip"',
+            "go": 'Add cache to setup-go:\n  - uses: actions/setup-go@v5\n    with:\n      go-version: "1.22"\n      cache: true',
+            "java": 'Add cache to setup-java:\n  - uses: actions/setup-java@v4\n    with:\n      cache: "gradle"',
+        }
+        return suggestions.get(pkg, "Add actions/cache step for your dependency manager.")
+
+    def _check_checkout_depth(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if "actions/checkout@" in uses:
+                with_block = step.get("with", {})
+                if not with_block or "fetch-depth" not in with_block:
+                    self.findings.append(Finding(
+                        rule="full-git-clone",
+                        severity="medium",
+                        message=f"Job '{job_name}' clones full git history.",
+                        suggestion='Add fetch-depth: 0 only if you need history. Otherwise add:\n  with:\n    fetch-depth: 1',
+                        estimated_savings_seconds=15,
+                        job=job_name,
+                    ))
+
+    def _check_checkout_version(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            match = re.match(r"actions/checkout@v(\d+)", uses)
+            if match and int(match.group(1)) < 4:
+                self.findings.append(Finding(
+                    rule="outdated-checkout",
+                    severity="low",
+                    message=f"Job '{job_name}' uses checkout@v{match.group(1)} (latest is v4).",
+                    suggestion="Upgrade to actions/checkout@v4 for faster sparse checkout support.",
+                    estimated_savings_seconds=5,
+                    job=job_name,
+                ))
+
+    def _check_timeout(self, job_name: str, job: dict):
+        if "timeout-minutes" not in job:
+            self.findings.append(Finding(
+                rule="no-timeout",
+                severity="low",
+                message=f"Job '{job_name}' has no timeout-minutes set.",
+                suggestion="Add timeout-minutes to prevent runaway builds burning budget:\n  timeout-minutes: 15",
+                job=job_name,
+            ))
+
+    def _check_runner(self, job_name: str, job: dict):
+        runs_on = job.get("runs-on", "")
+        if isinstance(runs_on, str) and runs_on == "ubuntu-latest":
+            self.findings.append(Finding(
+                rule="unpinned-runner",
+                severity="low",
+                message=f"Job '{job_name}' uses ubuntu-latest (can change unexpectedly).",
+                suggestion="Pin to ubuntu-24.04 for reproducibility.",
+                job=job_name,
+            ))
+
+    def _check_concurrency(self):
+        if "concurrency" not in self.workflow:
+            triggers = self.workflow.get("on", self.workflow.get(True, {}))
+            if isinstance(triggers, dict) and ("push" in triggers or "pull_request" in triggers):
+                self.findings.append(Finding(
+                    rule="no-concurrency",
+                    severity="medium",
+                    message="Workflow has no concurrency group — multiple runs on same branch waste minutes.",
+                    suggestion='Add at top level:\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true',
+                    estimated_savings_seconds=120,
+                ))
+
+    def _check_cancel_in_progress(self):
+        conc = self.workflow.get("concurrency", {})
+        if isinstance(conc, dict) and not conc.get("cancel-in-progress", False):
+            if conc:
+                self.findings.append(Finding(
+                    rule="no-cancel-in-progress",
+                    severity="medium",
+                    message="Concurrency group exists but cancel-in-progress is not enabled.",
+                    suggestion="Add cancel-in-progress: true to avoid running stale builds.",
+                    estimated_savings_seconds=60,
+                ))
+
+    def _check_parallelism(self):
+        jobs = self.workflow.get("jobs", {})
+        if len(jobs) >= 2:
+            dependency_graph = {}
+            for name, job in jobs.items():
+                dependency_graph[name] = job.get("needs", [])
+                if isinstance(dependency_graph[name], str):
+                    dependency_graph[name] = [dependency_graph[name]]
+
+            independent_jobs = [n for n, deps in dependency_graph.items() if not deps]
+            serial_jobs = [n for n, deps in dependency_graph.items() if deps]
+
+            if len(independent_jobs) <= 1 and len(serial_jobs) >= 2:
+                chain = []
+                for name, deps in dependency_graph.items():
+                    if deps:
+                        chain.append(f"{deps[0]} → {name}")
+                if chain:
+                    self.findings.append(Finding(
+                        rule="serial-jobs",
+                        severity="high",
+                        message=f"Jobs are chained serially: {', '.join(chain)}. If independent, run in parallel.",
+                        suggestion="Remove 'needs' from jobs that don't actually depend on each other's output.",
+                        estimated_savings_seconds=180,
+                    ))
+
+    def _check_docker_cache(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            uses = self._step_uses(step)
+            if "docker build" in run and "--cache-from" not in run:
+                if not any("docker/build-push-action" in self._step_uses(s) for s in self._get_steps(job)):
+                    self.findings.append(Finding(
+                        rule="docker-no-cache",
+                        severity="high",
+                        message=f"Job '{job_name}' runs `docker build` without layer caching.",
+                        suggestion="Use docker/build-push-action with GitHub Actions cache:\n"
+                                   "  - uses: docker/build-push-action@v6\n    with:\n"
+                                   "      cache-from: type=gha\n      cache-to: type=gha,mode=max",
+                        estimated_savings_seconds=120,
+                        job=job_name,
+                    ))
+                    break
+
+    def _check_unpinned_actions(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if not uses or uses.startswith("./"):
+                continue
+            if "@" not in uses:
+                self.findings.append(Finding(
+                    rule="unpinned-action",
+                    severity="medium",
+                    message=f"Job '{job_name}' uses '{uses}' without version pin.",
+                    suggestion=f"Pin to a specific version: {uses}@v1 (or a SHA for security).",
+                    job=job_name,
+                ))
+            elif uses.endswith("@master") or uses.endswith("@main"):
+                self.findings.append(Finding(
+                    rule="branch-pinned-action",
+                    severity="medium",
+                    message=f"Job '{job_name}' pins '{uses.split('@')[0]}' to a branch (mutable).",
+                    suggestion="Pin to a release tag or commit SHA for reproducibility.",
+                    job=job_name,
+                ))
+
+    def _check_artifact_retention(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if "actions/upload-artifact@" in uses:
+                with_block = step.get("with", {})
+                if not with_block.get("retention-days"):
+                    self.findings.append(Finding(
+                        rule="no-artifact-retention",
+                        severity="low",
+                        message=f"Job '{job_name}' uploads artifacts without setting retention-days (default 90 days).",
+                        suggestion="Add retention-days to save storage costs:\n  with:\n    retention-days: 7",
+                        job=job_name,
+                    ))
+
+    def _check_duplicate_install(self, job_name: str, job: dict):
+        install_count = 0
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            if re.search(r"npm (ci|install)\b", run) or "yarn install" in run or "pnpm install" in run:
+                install_count += 1
+        if install_count >= 2:
+            self.findings.append(Finding(
+                rule="duplicate-install",
+                severity="medium",
+                message=f"Job '{job_name}' runs dependency install {install_count} times.",
+                suggestion="Install dependencies once and reuse across steps.",
+                estimated_savings_seconds=30,
+                job=job_name,
+            ))
+
+    def _check_permissions(self):
+        if "permissions" not in self.workflow:
+            self.findings.append(Finding(
+                rule="no-permissions",
+                severity="medium",
+                message="Workflow has no top-level permissions — defaults to broad read-write access.",
+                suggestion="Add least-privilege permissions:\npermissions:\n  contents: read\n  checks: write",
+            ))
+
+    def _check_trigger_filters(self):
+        triggers = self.workflow.get("on", self.workflow.get(True, {}))
+        if isinstance(triggers, dict):
+            push = triggers.get("push", {})
+            pr = triggers.get("pull_request", {})
+            if isinstance(push, dict) and not push.get("paths") and not push.get("paths-ignore"):
+                if isinstance(pr, dict) and not pr.get("paths") and not pr.get("paths-ignore"):
+                    self.findings.append(Finding(
+                        rule="no-path-filter",
+                        severity="medium",
+                        message="Workflow triggers on all file changes — runs even when only docs/README change.",
+                        suggestion='Add path filters to skip unnecessary runs:\non:\n  push:\n    paths-ignore:\n      - "**.md"\n      - "docs/**"',
+                        estimated_savings_seconds=300,
+                    ))
+
+
+def analyze_file(path: str) -> dict:
+    p = Path(path)
+    with open(p) as f:
+        workflow = yaml.safe_load(f)
+
+    optimizer = WorkflowOptimizer(workflow, p.name)
+    findings = optimizer.analyze()
+
+    total_savings = sum(f.estimated_savings_seconds for f in findings)
+
+    return {
+        "file": str(p),
+        "findings": [asdict(f) for f in findings],
+        "summary": {
+            "total_findings": len(findings),
+            "high": sum(1 for f in findings if f.severity == "high"),
+            "medium": sum(1 for f in findings if f.severity == "medium"),
+            "low": sum(1 for f in findings if f.severity == "low"),
+            "estimated_savings_seconds": total_savings,
+        }
+    }
+
+
+def print_report(result: dict):
+    print(f"\n{'='*60}")
+    print(f"  GitHub Actions Optimizer — {result['file']}")
+    print(f"{'='*60}")
+
+    s = result["summary"]
+    if s["total_findings"] == 0:
+        print("\n  ✓ No issues found. Workflow looks optimized.\n")
+        return
+
+    savings_min = s["estimated_savings_seconds"] / 60
+    print(f"\n  Found {s['total_findings']} issues "
+          f"(🔴 {s['high']} high, 🟡 {s['medium']} medium, ⚪ {s['low']} low)")
+    print(f"  Estimated savings: ~{savings_min:.0f} min per run")
+    print(f"{'='*60}\n")
+
+    icons = {"high": "🔴", "medium": "🟡", "low": "⚪"}
+
+    for i, f in enumerate(result["findings"], 1):
+        icon = icons.get(f["severity"], "")
+        savings = f""" (~{f['estimated_savings_seconds']}s)""" if f["estimated_savings_seconds"] else ""
+        print(f"  {icon} [{f['rule']}]{savings}")
+        print(f"     {f['message']}")
+        print(f"     ➜ {f['suggestion']}")
+        print()
+
+
+def analyze_directory(dir_path: str) -> list[dict]:
+    p = Path(dir_path)
+    results = []
+    for yaml_file in sorted(p.glob("*.yml")) + sorted(p.glob("*.yaml")):
+        try:
+            results.append(analyze_file(str(yaml_file)))
+        except Exception as e:
+            print(f"  Error parsing {yaml_file}: {e}", file=sys.stderr)
+    return results
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python analyzer.py <workflow.yml | .github/workflows/>")
+        sys.exit(1)
+
+    target = sys.argv[1]
+    output_json = "--json" in sys.argv
+
+    p = Path(target)
+    if p.is_dir():
+        results = analyze_directory(target)
+    else:
+        results = [analyze_file(target)]
+
+    if output_json:
+        print(json.dumps(results, indent=2))
+    else:
+        for r in results:
+            print_report(r)
