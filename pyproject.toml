@@ -22,6 +22,9 @@ classifiers = [
 ]
 dependencies = ["pyyaml>=6.0"]
 
+[tool.setuptools.packages.find]
+include = ["ci_optimizer*"]
+
 [project.scripts]
 ci-optimizer = "ci_optimizer.analyzer:main"
 
