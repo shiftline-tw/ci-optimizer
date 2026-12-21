@@ -221,6 +221,20 @@ CI Optimizer fixes the root cause — your workflow configuration — instead of
 - [ ] Custom rules
 - [ ] VS Code extension
 
+## Badge
+
+Show that your project uses CI Optimizer:
+
+```markdown
+[![CI Optimized](https://img.shields.io/badge/CI-Optimized-brightgreen?logo=githubactions)](https://github.com/shiftline-tw/ci-optimizer)
+```
+
+[![CI Optimized](https://img.shields.io/badge/CI-Optimized-brightgreen?logo=githubactions)](https://github.com/shiftline-tw/ci-optimizer)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add rules, run tests, and submit changes.
+
 ## License
 
 MIT
