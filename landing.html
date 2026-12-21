@@ -311,6 +311,7 @@ footer a { color: var(--accent); text-decoration: none; }
   <p class="sub">CI Optimizer analyzes your GitHub Actions workflows and finds exactly what's slow. Add caching, parallelize jobs, cut unnecessary runs — automatically.</p>
   <div class="cta-row">
     <a href="https://github.com/apps/ci-optimizer" class="btn btn-primary">Install Free</a>
+    <a href="https://claude.ai/artifact/GeC9xrrQa2CKgoF31aCm1p" class="btn btn-secondary">Try Playground</a>
     <a href="https://github.com/shiftline-tw/ci-optimizer" class="btn btn-secondary">View Source</a>
   </div>
 </section>
@@ -375,6 +376,29 @@ Estimated savings: <span class="ok">~14 min/run</span>
   <div class="rule"><span class="tag tag-low">LOW</span><div class="name">No cancel-in-progress</div><div class="desc">Stale builds keep running after a new push</div></div>
   <div class="rule"><span class="tag tag-low">LOW</span><div class="name">No artifact retention</div><div class="desc">Artifacts stored 90 days by default, wasting storage</div></div>
 </div>
+
+<h2 class="section-title">Real-world results</h2>
+<p style="color: var(--fg-muted); margin-bottom: 1.5rem;">We ran CI Optimizer against some of the most popular open-source projects:</p>
+<div style="overflow-x: auto;">
+<table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums;">
+  <thead>
+    <tr style="border-bottom: 2px solid var(--border); text-align: left;">
+      <th style="padding: 0.6rem 1rem;">Project</th>
+      <th style="padding: 0.6rem 1rem;">Findings</th>
+      <th style="padding: 0.6rem 1rem;">High</th>
+      <th style="padding: 0.6rem 1rem;">Savings</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">facebook/react</td><td style="padding: 0.6rem 1rem;">95</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">14</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~20 min/run</td></tr>
+    <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">vercel/next.js</td><td style="padding: 0.6rem 1rem;">39</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">3</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~10 min/run</td></tr>
+    <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">rust-lang/rust</td><td style="padding: 0.6rem 1rem;">6</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">2</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~9 min/run</td></tr>
+    <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">django/django</td><td style="padding: 0.6rem 1rem;">8</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">1</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~2 min/run</td></tr>
+    <tr><td style="padding: 0.6rem 1rem; font-weight: 600;">pallets/flask</td><td style="padding: 0.6rem 1rem;">6</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">1</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~2 min/run</td></tr>
+  </tbody>
+</table>
+</div>
+<p style="color: var(--fg-muted); font-size: 0.82rem; margin-top: 1rem;">Even well-maintained projects have optimization opportunities hiding in their CI.</p>
 
 <h2 class="section-title">How it works</h2>
 <div class="steps">
