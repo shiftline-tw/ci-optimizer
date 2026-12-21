@@ -2,6 +2,8 @@
 
 **Find optimization opportunities in your GitHub Actions workflows. No config, no sign-up, runs in under 100ms.**
 
+**[Try the online playground](https://claude.ai/artifact/GeC9xrrQa2CKgoF31aCm1p)** — paste your YAML and get instant results, no install needed.
+
 ```
 $ ci-optimizer .github/workflows/
 
@@ -50,6 +52,11 @@ pip install ci-optimizer
 **Run directly** (no install):
 ```bash
 curl -sL https://raw.githubusercontent.com/shiftline-tw/ci-optimizer/main/analyzer.py | python3 - .github/workflows/
+```
+
+**Analyze any GitHub repo remotely:**
+```bash
+./analyze-repo.sh facebook/react
 ```
 
 ## Usage
