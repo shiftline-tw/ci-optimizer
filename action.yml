@@ -18,6 +18,10 @@ inputs:
     description: 'Fail the check if high-severity issues are found'
     required: false
     default: 'false'
+  comment:
+    description: 'Post results as a PR comment (requires pull-requests: write permission)'
+    required: false
+    default: 'false'
 
 outputs:
   total-findings:
@@ -58,4 +62,56 @@ runs:
         if [ "${{ inputs.fail-on-high }}" = "true" ] && [ "$HIGH" -gt 0 ]; then
           echo "::error::CI Optimizer found $HIGH high-severity issues"
           exit 1
+        fi
+
+    - name: Comment on PR
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        TOTAL="${{ steps.analyze.outputs.total-findings }}"
+        HIGH="${{ steps.analyze.outputs.high-findings }}"
+        SAVINGS="${{ steps.analyze.outputs.estimated-savings-seconds }}"
+        SAVINGS_MIN=$((SAVINGS / 60))
+
+        if [ "$TOTAL" -eq 0 ]; then
+          BODY="## CI Optimizer Report
+
+        :white_check_mark: **No optimization issues found!** Your workflows look great.
+
+        ---
+        <sub>Powered by [CI Optimizer](https://github.com/shiftline-tw/ci-optimizer)</sub>"
+        else
+          BODY="## CI Optimizer Report
+
+        | Metric | Value |
+        |---|---|
+        | **Total findings** | $TOTAL |
+        | **High severity** | $HIGH |
+        | **Estimated savings** | ~${SAVINGS_MIN} min/run |
+
+        <details>
+        <summary>View full report</summary>
+
+        \`\`\`
+        $(python "${{ github.action_path }}/analyzer.py" "${{ inputs.path }}" 2>&1 || true)
+        \`\`\`
+
+        </details>
+
+        ---
+        <sub>Powered by [CI Optimizer](https://github.com/shiftline-tw/ci-optimizer) | [Install](https://github.com/apps/ci-optimizer)</sub>"
+        fi
+
+        # Find and update existing comment, or create new one
+        COMMENT_ID=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
+          --jq '.[] | select(.body | contains("CI Optimizer Report")) | .id' | head -1)
+
+        if [ -n "$COMMENT_ID" ]; then
+          gh api "repos/${{ github.repository }}/issues/comments/$COMMENT_ID" \
+            -X PATCH -f body="$BODY"
+        else
+          gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
+            -f body="$BODY"
         fi
