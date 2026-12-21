@@ -146,6 +146,21 @@ We ran CI Optimizer against some of the most popular open-source projects:
 
 Even well-maintained projects have optimization opportunities hiding in their CI.
 
+## Reusable Workflow
+
+Call CI Optimizer from any repo with zero setup:
+
+```yaml
+name: Optimize CI
+on: [pull_request]
+
+jobs:
+  ci-optimizer:
+    uses: shiftline-tw/ci-optimizer/.github/workflows/reusable.yml@main
+    with:
+      fail-on-high: true
+```
+
 ## GitHub App
 
 Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer) for automatic Check Run reports on every push that modifies workflow files.
@@ -173,6 +188,18 @@ findings = optimizer.analyze()
 for f in findings:
     print(f"{f.severity}: {f.message}")
 ```
+
+## Why CI Optimizer?
+
+| | CI Optimizer | Blacksmith / WarpBuild | Depot |
+|---|---|---|---|
+| **What it does** | Finds YAML misconfigurations | Faster runners | Docker build cache |
+| **Approach** | Static analysis (fix root cause) | Faster hardware (mask symptoms) | Remote caching |
+| **Cost** | Free, forever | $$$+ per seat | $$+ per seat |
+| **Setup time** | 30 seconds | Infra migration | Docker config changes |
+| **Vendor lock-in** | None (MIT, single file) | Runner dependency | Service dependency |
+
+CI Optimizer fixes the root cause — your workflow configuration — instead of throwing faster hardware at a slow pipeline. Use it first, then consider faster runners for what remains.
 
 ## Roadmap
 

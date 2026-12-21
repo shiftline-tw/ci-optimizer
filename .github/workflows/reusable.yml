@@ -1,0 +1,52 @@
+name: CI Optimizer (Reusable)
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: 'Path to workflow files'
+        required: false
+        default: '.github/workflows'
+        type: string
+      min-severity:
+        description: 'Minimum severity: high, medium, low'
+        required: false
+        default: 'low'
+        type: string
+      fail-on-high:
+        description: 'Fail if high-severity issues found'
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      total-findings:
+        description: 'Total findings count'
+        value: ${{ jobs.analyze.outputs.total-findings }}
+      high-findings:
+        description: 'High-severity findings count'
+        value: ${{ jobs.analyze.outputs.high-findings }}
+      estimated-savings-seconds:
+        description: 'Estimated savings in seconds'
+        value: ${{ jobs.analyze.outputs.estimated-savings-seconds }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      total-findings: ${{ steps.run.outputs.total-findings }}
+      high-findings: ${{ steps.run.outputs.high-findings }}
+      estimated-savings-seconds: ${{ steps.run.outputs.estimated-savings-seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: shiftline-tw/ci-optimizer@v1
+        id: run
+        with:
+          path: ${{ inputs.path }}
+          min-severity: ${{ inputs.min-severity }}
+          fail-on-high: ${{ inputs.fail-on-high && 'true' || 'false' }}
