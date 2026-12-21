@@ -5,11 +5,15 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/ci-optimizer
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,13 +25,10 @@ jobs:
           cache: 'pip'
 
       - name: Install build tools
-        run: pip install build twine
+        run: pip install build
 
       - name: Build package
         run: python -m build
 
       - name: Publish to PyPI
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: twine upload dist/*
+        uses: pypa/gh-action-pypi-publish@release/v1
