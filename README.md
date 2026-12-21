@@ -96,11 +96,15 @@ ci-optimizer && echo "Clean!" || echo "Issues found"
 
 ## GitHub Action
 
-Add to your repository and get optimization reports on every push:
+Add to your repository and get optimization reports on every PR:
 
 ```yaml
 name: CI Optimizer
 on: [pull_request]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   optimize:
@@ -110,6 +114,7 @@ jobs:
       - uses: shiftline-tw/ci-optimizer@v1
         with:
           fail-on-high: 'true'
+          comment: 'true'
 ```
 
 ### Inputs
@@ -119,6 +124,7 @@ jobs:
 | `path` | `.github/workflows` | Path to workflow files |
 | `min-severity` | `low` | Minimum severity: `high`, `medium`, `low` |
 | `fail-on-high` | `false` | Fail check if high-severity issues found |
+| `comment` | `false` | Post results as a PR comment |
 
 ### Outputs
 
