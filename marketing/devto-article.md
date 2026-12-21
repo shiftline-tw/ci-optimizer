@@ -1,5 +1,5 @@
 ---
-title: "I analyzed React, Next.js, and Django's GitHub Actions — here's what I found"
+title: "I analyzed VS Code, React, and Node.js's GitHub Actions — here's what I found"
 published: true
 tags: github, devops, ci, opensource
 ---
@@ -9,6 +9,26 @@ GitHub Actions minutes aren't free. Even on the free tier, you get 2,000 minutes
 I built [CI Optimizer](https://github.com/shiftline-tw/ci-optimizer), a static analyzer that finds optimization opportunities in your workflow YAML files. It checks 14 rules in under 100ms and needs zero configuration.
 
 Then I ran it against some of the most popular open-source projects to see what it would find.
+
+## microsoft/vscode: 391 findings
+
+VS Code is one of the most complex CI setups on GitHub. CI Optimizer found:
+
+- **70 high-severity issues** — massive numbers of missing dependency caches across test, build, and packaging workflows
+- **Multiple serial job chains** that could be parallelized
+- **No timeout-minutes** on many long-running jobs
+
+**Estimated savings: ~188 minutes per run.** That's over 3 hours of CI time per run.
+
+## nodejs/node: 187 findings
+
+Node.js's CI showed:
+
+- **26 high-severity issues** — missing caches across build and test workflows
+- **Serial job chains** in the build pipeline
+- **Missing timeout-minutes** and unpinned runners
+
+**Estimated savings: ~50 minutes per run.**
 
 ## facebook/react: 95 findings
 
