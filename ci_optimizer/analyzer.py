@@ -371,6 +371,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="ci-optimizer",
         description="Analyze GitHub Actions workflows and find optimization opportunities.",
+        epilog="Docs & source: https://github.com/shiftline-tw/ci-optimizer",
     )
     parser.add_argument(
         "target",
