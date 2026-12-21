@@ -1,0 +1,8 @@
+- id: ci-optimizer
+  name: CI Optimizer
+  description: Analyze GitHub Actions workflows for optimization opportunities
+  entry: python analyzer.py
+  language: python
+  files: \.github/workflows/.*\.ya?ml$
+  additional_dependencies: ['pyyaml>=6.0']
+  types: [yaml]
