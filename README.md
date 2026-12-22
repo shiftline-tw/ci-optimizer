@@ -48,6 +48,11 @@ curl -fsSL https://shiftline-tw.github.io/ci-optimizer/install.sh | sh
 
 Or download from [GitHub Releases](https://github.com/shiftline-tw/ci-optimizer/releases/latest).
 
+**Homebrew** (macOS):
+```bash
+brew install shiftline-tw/tap/ci-optimizer
+```
+
 **pip**:
 ```bash
 pip install ci-optimizer
