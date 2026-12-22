@@ -111,6 +111,6 @@ The static analyzer is and will always be **free and open source**.
 ---
 
 GitHub: [shiftline-tw/ci-optimizer](https://github.com/shiftline-tw/ci-optimizer)
-GitHub App: [Install CI Optimizer](https://github.com/apps/ci-optimizer)
+GitHub App: [Install CI Optimizer](https://github.com/apps/ci-optimizer-bot)
 
 What rules would you want to see added? Drop a comment or open an issue.
