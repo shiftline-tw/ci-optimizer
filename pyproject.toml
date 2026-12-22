@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ci-optimizer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Analyze GitHub Actions workflows and find optimization opportunities — missing caches, serial jobs, unnecessary triggers, and more."
 readme = "README.md"
 license = {text = "MIT"}
