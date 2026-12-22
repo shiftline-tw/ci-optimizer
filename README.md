@@ -41,7 +41,14 @@ $ ci-optimizer .github/workflows/
 
 ## Install
 
-**pip** (recommended):
+**Binary** (no dependencies, macOS/Linux):
+```bash
+curl -fsSL https://shiftline-tw.github.io/ci-optimizer/install.sh | sh
+```
+
+Or download from [GitHub Releases](https://github.com/shiftline-tw/ci-optimizer/releases/latest).
+
+**pip**:
 ```bash
 pip install ci-optimizer
 ```

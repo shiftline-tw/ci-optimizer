@@ -9,6 +9,7 @@ build/
 showcase/
 marketing/
 npm/
+docs/
 ci_optimizer/
 *.md
 *.html
