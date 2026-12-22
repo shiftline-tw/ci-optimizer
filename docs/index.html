@@ -310,6 +310,11 @@ footer a { color: var(--accent); text-decoration: none; }
     <div class="note">~8 MB standalone. Also on <a href="https://github.com/shiftline-tw/ci-optimizer/releases/latest" style="color:var(--accent)">GitHub Releases</a></div>
   </div>
   <div class="install-card">
+    <div class="method">Homebrew</div>
+    <div class="platform">macOS</div>
+    <code onclick="navigator.clipboard.writeText(this.textContent).catch(()=>{})">brew install shiftline-tw/tap/ci-optimizer</code>
+  </div>
+  <div class="install-card">
     <div class="method">pip</div>
     <div class="platform">Python 3.10+ — 20 KB</div>
     <code onclick="navigator.clipboard.writeText(this.textContent).catch(()=>{})">pip install ci-optimizer</code>
