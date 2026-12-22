@@ -101,7 +101,7 @@ runs:
         </details>
 
         ---
-        <sub>Powered by [CI Optimizer](https://github.com/shiftline-tw/ci-optimizer) | [Install](https://github.com/apps/ci-optimizer)</sub>"
+        <sub>Powered by [CI Optimizer](https://github.com/shiftline-tw/ci-optimizer) | [Install](https://github.com/apps/ci-optimizer-bot)</sub>"
         fi
 
         # Find and update existing comment, or create new one

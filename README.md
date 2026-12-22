@@ -186,7 +186,7 @@ jobs:
 
 ## GitHub App
 
-Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer) for automatic Check Run reports on every push that modifies workflow files.
+Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer-bot) for automatic Check Run reports on every push that modifies workflow files.
 
 ## How It Works
 
