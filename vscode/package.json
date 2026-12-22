@@ -1,0 +1,30 @@
+{
+  "name": "ci-optimizer",
+  "displayName": "CI Optimizer",
+  "description": "Find optimization opportunities in GitHub Actions workflows — missing caches, serial jobs, unnecessary triggers.",
+  "version": "0.2.0",
+  "publisher": "shiftline-tw",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shiftline-tw/ci-optimizer"
+  },
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Linters", "Other"],
+  "keywords": ["github-actions", "ci", "optimization", "yaml", "workflow", "devops"],
+  "activationEvents": [
+    "workspaceContains:.github/workflows"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ci-optimizer.analyze",
+        "title": "CI Optimizer: Analyze Workflows"
+      }
+    ]
+  }
+}
