@@ -1,6 +1,6 @@
 {
   "name": "ci-optimizer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Analyze GitHub Actions workflows and find optimization opportunities — missing caches, serial jobs, unnecessary triggers, and more.",
   "bin": {
     "ci-optimizer": "./bin/ci-optimizer.js"
