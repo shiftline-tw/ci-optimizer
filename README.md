@@ -6,7 +6,7 @@
 
 **Find optimization opportunities in your GitHub Actions workflows. No config, no sign-up, runs in under 100ms.**
 
-**[Try the online playground](https://claude.ai/artifact/GeC9xrrQa2CKgoF31aCm1p)** — paste your YAML and get instant results, no install needed.
+**[Website](https://shiftline-tw.github.io/ci-optimizer/)** | **[Try the online playground](https://claude.ai/artifact/GeC9xrrQa2CKgoF31aCm1p)** — paste your YAML and get instant results, no install needed.
 
 ```
 $ ci-optimizer .github/workflows/
