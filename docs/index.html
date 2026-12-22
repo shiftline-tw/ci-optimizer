@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CI Optimizer — Find what's slowing your GitHub Actions</title>
-<meta name="description" content="Static analyzer for GitHub Actions workflows. 14 rules, under 100ms, zero config. Finds missing caches, serial jobs, unnecessary triggers, and more.">
+<meta name="description" content="Static analyzer for GitHub Actions workflows. 14 rules, under 100ms, zero config. Single binary, works offline on macOS, Linux, Windows.">
 <meta property="og:title" content="CI Optimizer">
 <meta property="og:description" content="Find optimization opportunities in your GitHub Actions workflows. No config, no sign-up, runs in under 100ms.">
 <meta property="og:type" content="website">
@@ -72,11 +72,13 @@ body {
   font-family: var(--ff-body);
   line-height: 1.6;
   margin: 0;
-  padding: 0 max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 * { box-sizing: border-box; margin: 0; }
 .wrap { max-width: 820px; margin: 0 auto; }
-.hero { padding: 4rem 0 3rem; text-align: center; }
+.hero { padding: 4rem 0 2rem; text-align: center; }
 .hero h1 {
   font-family: var(--ff-display);
   font-size: clamp(1.8rem, 5vw, 2.8rem);
@@ -116,6 +118,61 @@ body {
 .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
 .btn-primary { background: var(--accent); color: #fff; }
 .btn-secondary { background: var(--bg-alt); color: var(--fg); border: 1px solid var(--border); }
+
+.install-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+.install-card {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.install-card .method {
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.install-card .platform {
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+.install-card code {
+  font-family: var(--ff-display);
+  font-size: 0.78rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  display: block;
+  white-space: nowrap;
+  overflow-x: auto;
+  cursor: pointer;
+  position: relative;
+}
+.install-card code:hover::after {
+  content: 'click to copy';
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.65rem;
+  color: var(--accent);
+  font-family: var(--ff-body);
+}
+.install-card .note {
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+
 .terminal {
   background: var(--code-bg);
   color: var(--code-fg);
@@ -147,26 +204,26 @@ body {
 .terminal-body .ok { color: #3fb950; }
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 1rem;
   margin: 3rem 0;
 }
 .stat {
   background: var(--bg-alt);
   border-radius: 10px;
-  padding: 1.5rem;
+  padding: 1.25rem;
   text-align: center;
   border: 1px solid var(--border);
 }
 .stat .num {
   font-family: var(--ff-display);
-  font-size: 2rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .stat .label {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--fg-muted);
   margin-top: 0.25rem;
 }
@@ -202,90 +259,25 @@ body {
 .tag-low { background: var(--bg); color: var(--fg-muted); border: 1px solid var(--border); }
 .rule .name { font-weight: 600; font-size: 0.9rem; }
 .rule .desc { font-size: 0.82rem; color: var(--fg-muted); margin-top: 0.3rem; }
-.pricing {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1.5rem;
-  margin: 2rem 0 3rem;
-}
-.plan {
-  border-radius: 10px;
-  padding: 2rem;
-  border: 1px solid var(--border);
-  background: var(--bg-alt);
-  display: flex;
-  flex-direction: column;
-}
-.plan.featured {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-  position: relative;
-}
-.plan.featured::before {
-  content: 'Most value';
-  position: absolute;
-  top: -10px;
-  left: 1.5rem;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.plan-name {
-  font-family: var(--ff-display);
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-.plan-price {
-  font-family: var(--ff-display);
-  font-size: 2.2rem;
-  font-weight: 700;
-  margin: 0.5rem 0;
-  font-variant-numeric: tabular-nums;
-}
-.plan-price .period { font-size: 0.85rem; font-weight: 400; color: var(--fg-muted); }
-.plan-desc { font-size: 0.85rem; color: var(--fg-muted); margin-bottom: 1.5rem; }
-.plan ul {
-  list-style: none;
-  padding: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.plan li {
-  font-size: 0.88rem;
-  padding-left: 1.4rem;
-  position: relative;
-}
-.plan li::before {
-  content: '>';
-  position: absolute;
-  left: 0;
-  font-family: var(--ff-display);
-  color: var(--accent);
-  font-weight: 700;
-}
-.steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
+
+.compare {
+  overflow-x: auto;
   margin: 1.5rem 0 3rem;
 }
-.step { text-align: center; padding: 1.5rem 1rem; }
-.step-num {
-  font-family: var(--ff-display);
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--accent);
-  opacity: 0.6;
+.compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
 }
-.step-title { font-weight: 600; margin: 0.5rem 0 0.3rem; }
-.step-desc { font-size: 0.85rem; color: var(--fg-muted); }
+.compare th, .compare td {
+  padding: 0.6rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.compare thead th { border-bottom-width: 2px; font-weight: 700; }
+.compare .check { color: var(--accent); font-weight: 700; }
+.compare .cross { color: var(--fg-muted); }
+
 footer {
   border-top: 1px solid var(--border);
   padding: 2rem 0;
@@ -302,19 +294,46 @@ footer a { color: var(--accent); text-decoration: none; }
 
 <section class="hero">
   <h1>Stop wasting <span class="accent">CI minutes</span></h1>
-  <p class="sub">CI Optimizer analyzes your GitHub Actions workflows and finds exactly what's slow. Add caching, parallelize jobs, cut unnecessary runs — automatically.</p>
+  <p class="sub">CI Optimizer finds what's slowing your GitHub Actions. Single binary, works offline, runs in under 100ms. macOS, Linux, Windows.</p>
   <div class="cta-row">
-    <a href="https://github.com/apps/ci-optimizer" class="btn btn-primary">Install Free</a>
+    <a href="https://github.com/shiftline-tw/ci-optimizer/releases/latest" class="btn btn-primary">Download</a>
     <a href="https://github.com/shiftline-tw/ci-optimizer" class="btn btn-secondary">View Source</a>
   </div>
 </section>
 
-<div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin: 1.5rem 0 0; font-size: 0.78rem; color: var(--fg-muted);">
-  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">pip install</span>
-  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">GitHub Action</span>
-  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">pre-commit</span>
-  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">curl one-liner</span>
-  <span style="background: var(--bg-alt); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);">Reusable Workflow</span>
+<h2 class="section-title">Install</h2>
+<div class="install-grid">
+  <div class="install-card">
+    <div class="method">Binary</div>
+    <div class="platform">macOS / Linux — no dependencies</div>
+    <code onclick="navigator.clipboard.writeText(this.textContent).catch(()=>{})">curl -fsSL https://shiftline-tw.github.io/ci-optimizer/install.sh | sh</code>
+    <div class="note">~8 MB standalone. Also on <a href="https://github.com/shiftline-tw/ci-optimizer/releases/latest" style="color:var(--accent)">GitHub Releases</a></div>
+  </div>
+  <div class="install-card">
+    <div class="method">pip</div>
+    <div class="platform">Python 3.10+ — 20 KB</div>
+    <code onclick="navigator.clipboard.writeText(this.textContent).catch(()=>{})">pip install ci-optimizer</code>
+  </div>
+  <div class="install-card">
+    <div class="method">npx</div>
+    <div class="platform">Node.js 16+ — zero install</div>
+    <code onclick="navigator.clipboard.writeText(this.textContent).catch(()=>{})">npx ci-optimizer</code>
+  </div>
+  <div class="install-card">
+    <div class="method">GitHub Action</div>
+    <div class="platform">Zero install, runs in CI</div>
+    <code onclick="navigator.clipboard.writeText('uses: shiftline-tw/ci-optimizer@v1').catch(()=>{})">uses: shiftline-tw/ci-optimizer@v1</code>
+  </div>
+  <div class="install-card">
+    <div class="method">GitHub App</div>
+    <div class="platform">Auto-checks on every push</div>
+    <code onclick="navigator.clipboard.writeText('').catch(()=>{})"><a href="https://github.com/apps/ci-optimizer-bot" style="color:var(--accent);text-decoration:none;">Install from Marketplace</a></code>
+  </div>
+  <div class="install-card">
+    <div class="method">pre-commit</div>
+    <div class="platform">Auto-check on every commit</div>
+    <code onclick="navigator.clipboard.writeText('repo: https://github.com/shiftline-tw/ci-optimizer').catch(()=>{})">repo: shiftline-tw/ci-optimizer</code>
+  </div>
 </div>
 
 <div class="terminal">
@@ -345,19 +364,16 @@ Estimated savings: <span class="ok">~14 min/run</span>
 <span class="med">MED </span>  no-path-filter (~300s)
       Runs on every push, even README changes.
       <span class="ok">></span> Add paths-ignore: ["**.md", "docs/**"]
-
-<span class="lo">LOW </span>  no-permissions
-      Defaults to broad read-write access.
-      <span class="ok">></span> Add least-privilege permissions block
 </pre>
   </div>
 </div>
 
 <div class="stats">
-  <div class="stat"><div class="num">14</div><div class="label">rules checked</div></div>
-  <div class="stat"><div class="num">&lt;100ms</div><div class="label">analysis time</div></div>
-  <div class="stat"><div class="num">$0</div><div class="label">static analysis</div></div>
-  <div class="stat"><div class="num">0</div><div class="label">CI minutes used</div></div>
+  <div class="stat"><div class="num">14</div><div class="label">rules</div></div>
+  <div class="stat"><div class="num">&lt;100ms</div><div class="label">analysis</div></div>
+  <div class="stat"><div class="num">20 KB</div><div class="label">size (pip)</div></div>
+  <div class="stat"><div class="num">0</div><div class="label">dependencies</div></div>
+  <div class="stat"><div class="num">$0</div><div class="label">price</div></div>
 </div>
 
 <h2 class="section-title">What it checks</h2>
@@ -379,7 +395,7 @@ Estimated savings: <span class="ok">~14 min/run</span>
 </div>
 
 <h2 class="section-title">Real-world results</h2>
-<p style="color: var(--fg-muted); margin-bottom: 1.5rem;">We ran CI Optimizer against some of the most popular open-source projects:</p>
+<p style="color: var(--fg-muted); margin-bottom: 1.5rem;">Tested against popular open-source projects:</p>
 <div style="overflow-x: auto;">
 <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums;">
   <thead>
@@ -396,94 +412,40 @@ Estimated savings: <span class="ok">~14 min/run</span>
     <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">facebook/react</td><td style="padding: 0.6rem 1rem;">95</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">14</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~20 min/run</td></tr>
     <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">vercel/next.js</td><td style="padding: 0.6rem 1rem;">39</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">3</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~10 min/run</td></tr>
     <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">rust-lang/rust</td><td style="padding: 0.6rem 1rem;">6</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">2</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~9 min/run</td></tr>
-    <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 0.6rem 1rem; font-weight: 600;">django/django</td><td style="padding: 0.6rem 1rem;">8</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">1</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~2 min/run</td></tr>
-    <tr><td style="padding: 0.6rem 1rem; font-weight: 600;">pallets/flask</td><td style="padding: 0.6rem 1rem;">6</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">1</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~2 min/run</td></tr>
+    <tr><td style="padding: 0.6rem 1rem; font-weight: 600;">django/django</td><td style="padding: 0.6rem 1rem;">8</td><td style="padding: 0.6rem 1rem;"><span class="tag tag-high" style="font-size:0.7rem;">1</span></td><td style="padding: 0.6rem 1rem; color: var(--accent); font-weight: 600;">~2 min/run</td></tr>
   </tbody>
 </table>
 </div>
-<p style="color: var(--fg-muted); font-size: 0.82rem; margin-top: 1rem;">Even well-maintained projects have optimization opportunities hiding in their CI.</p>
 
-<h2 class="section-title">How it works</h2>
-<div class="steps">
-  <div class="step">
-    <div class="step-num">01</div>
-    <div class="step-title">Install</div>
-    <div class="step-desc">One click from GitHub Marketplace. Read-only access to your workflow files.</div>
-  </div>
-  <div class="step">
-    <div class="step-num">02</div>
-    <div class="step-title">Analyze</div>
-    <div class="step-desc">Every push that changes a workflow triggers analysis in &lt;100ms.</div>
-  </div>
-  <div class="step">
-    <div class="step-num">03</div>
-    <div class="step-title">Report</div>
-    <div class="step-desc">Results appear as a Check Run on your PR, ranked by impact.</div>
-  </div>
+<h2 class="section-title">Why CI Optimizer?</h2>
+<div class="compare">
+<table>
+  <thead>
+    <tr><th></th><th>CI Optimizer</th><th>Blacksmith / WarpBuild</th><th>Depot</th></tr>
+  </thead>
+  <tbody>
+    <tr><td style="font-weight:600;">Approach</td><td>Fix root cause (YAML)</td><td>Faster hardware</td><td>Remote cache</td></tr>
+    <tr><td style="font-weight:600;">Cost</td><td class="check">Free forever</td><td class="cross">$$$+/seat</td><td class="cross">$$+/seat</td></tr>
+    <tr><td style="font-weight:600;">Works offline</td><td class="check">Yes</td><td class="cross">No</td><td class="cross">No</td></tr>
+    <tr><td style="font-weight:600;">Lock-in</td><td class="check">None (MIT)</td><td class="cross">Runner dep.</td><td class="cross">Service dep.</td></tr>
+    <tr><td style="font-weight:600;">Setup time</td><td class="check">30 seconds</td><td class="cross">Migration</td><td class="cross">Config changes</td></tr>
+  </tbody>
+</table>
 </div>
 
-<h2 class="section-title">Pricing</h2>
-<div class="pricing">
-  <div class="plan">
-    <div class="plan-name">Free</div>
-    <div class="plan-price">$0 <span class="period">forever</span></div>
-    <div class="plan-desc">Static YAML analysis for every repo</div>
-    <ul>
-      <li>14 optimization rules</li>
-      <li>Check Run reports on PRs</li>
-      <li>Unlimited public repos</li>
-      <li>Up to 3 private repos</li>
-      <li>JSON + CLI output</li>
-    </ul>
-  </div>
-  <div class="plan featured">
-    <div class="plan-name">Pro</div>
-    <div class="plan-price">$19 <span class="period">/month per org</span></div>
-    <div class="plan-desc">Run history analysis + continuous optimization</div>
-    <ul>
-      <li>Everything in Free</li>
-      <li>Unlimited private repos</li>
-      <li>Actual run time analysis</li>
-      <li>Before/after measurement</li>
-      <li>Weekly optimization PRs</li>
-      <li>Slack notifications</li>
-    </ul>
-  </div>
-  <div class="plan">
-    <div class="plan-name">Team</div>
-    <div class="plan-price">$49 <span class="period">/month per org</span></div>
-    <div class="plan-desc">Cross-repo insights + cost tracking</div>
-    <ul>
-      <li>Everything in Pro</li>
-      <li>Org-wide CI cost dashboard</li>
-      <li>Cross-repo benchmarking</li>
-      <li>Custom rules</li>
-      <li>Priority support</li>
-    </ul>
-  </div>
-</div>
-
-<h2 class="section-title">Frequently asked questions</h2>
+<h2 class="section-title">FAQ</h2>
 <div style="display: flex; flex-direction: column; gap: 1rem; margin: 1.5rem 0 3rem;">
   <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
-    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">How is this different from GitHub's built-in workflow insights?</summary>
-    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">GitHub's insights show you how long each step takes but don't tell you <em>why</em> it's slow or how to fix it. CI Optimizer identifies specific configuration problems — like a missing cache or unnecessary serial dependency — and gives you the exact YAML to paste.</p>
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Does it access my source code?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">No. CI Optimizer only reads workflow YAML files in <code style="font-family:var(--ff-display);font-size:0.82rem;">.github/workflows/</code>. The CLI runs entirely offline — your YAML never leaves your machine.</p>
   </details>
   <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
-    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Does it access my source code?</summary>
-    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">No. CI Optimizer only reads workflow YAML files in <code>.github/workflows/</code>. It never accesses your source code, secrets, or build artifacts. The CLI version runs entirely offline — your YAML never leaves your machine.</p>
+    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">How much time will it save?</summary>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">Typical findings save 2-20 minutes per run. At GitHub's rate of $0.008/min, a 10-minute saving on a workflow running 50 times/day saves ~$120/month.</p>
   </details>
   <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
     <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Will it break my CI?</summary>
-    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">CI Optimizer is read-only. It analyzes your workflow files and reports findings — it never modifies your workflows. You review each suggestion and decide what to apply.</p>
-  </details>
-  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
-    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">How much time/money will it actually save?</summary>
-    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">It depends on your workflow complexity. Typical findings save 2-20 minutes per run. At GitHub's Linux rate of $0.008/min, a 10-minute saving on a workflow that runs 50 times/day saves about $120/month. Run the analyzer on your repo to get your specific estimate.</p>
-  </details>
-  <details style="background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem;">
-    <summary style="font-weight: 600; cursor: pointer; font-size: 0.95rem;">Can I use it with GitLab CI, CircleCI, or other CI systems?</summary>
-    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">Currently CI Optimizer focuses on GitHub Actions. Support for other CI systems is on the roadmap. The analysis patterns (caching, parallelism, path filters) apply to any CI system — just the YAML format differs.</p>
+    <p style="margin-top: 0.75rem; font-size: 0.88rem; color: var(--fg-muted);">CI Optimizer is read-only. It analyzes your workflow files and reports findings — it never modifies your workflows.</p>
   </details>
 </div>
 
@@ -491,15 +453,16 @@ Estimated savings: <span class="ok">~14 min/run</span>
   <h2 style="font-family: var(--ff-display); font-size: 1.5rem; font-weight: 700; text-wrap: balance;">Ready to speed up your CI?</h2>
   <p style="color: var(--fg-muted); margin: 0.75rem 0 1.5rem; font-size: 0.95rem;">Takes 30 seconds. No sign-up required.</p>
   <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-    <a href="https://github.com/apps/ci-optimizer" class="btn btn-primary">Install GitHub App</a>
-    <a href="https://github.com/shiftline-tw/ci-optimizer" class="btn btn-secondary">Star on GitHub</a>
+    <a href="https://github.com/shiftline-tw/ci-optimizer/releases/latest" class="btn btn-primary">Download Binary</a>
+    <a href="https://github.com/apps/ci-optimizer-bot" class="btn btn-secondary">Install GitHub App</a>
   </div>
 </div>
 
 <footer>
   Built by <a href="https://github.com/shiftline-tw">shiftline-tw</a> &middot;
   <a href="https://github.com/shiftline-tw/ci-optimizer">GitHub</a> &middot;
-  <a href="https://github.com/shiftline-tw/ci-optimizer/discussions">Community</a>
+  <a href="https://github.com/shiftline-tw/ci-optimizer/discussions">Community</a> &middot;
+  MIT License
 </footer>
 
 </div>
