@@ -12,12 +12,36 @@ from dataclasses import dataclass, field, asdict
 @dataclass
 class Finding:
     rule: str
-    severity: str  # "high", "medium", "low"
+    severity: str  # "critical", "high", "medium", "low"
     message: str
     suggestion: str
     estimated_savings_seconds: int = 0
     job: str = ""
     step: str = ""
+
+
+INJECTABLE_CONTEXTS = [
+    "github.event.issue.title",
+    "github.event.issue.body",
+    "github.event.pull_request.title",
+    "github.event.pull_request.body",
+    "github.event.comment.body",
+    "github.event.review.body",
+    "github.event.review_comment.body",
+    "github.event.pages.*.page_name",
+    "github.event.commits.*.message",
+    "github.event.commits.*.author.email",
+    "github.event.commits.*.author.name",
+    "github.event.head_commit.message",
+    "github.event.head_commit.author.email",
+    "github.event.head_commit.author.name",
+    "github.event.workflow_run.head_branch",
+    "github.event.workflow_run.head_commit.message",
+    "github.event.workflow_run.head_commit.author.email",
+    "github.head_ref",
+    "github.event.discussion.title",
+    "github.event.discussion.body",
+]
 
 
 class WorkflowOptimizer:
@@ -31,7 +55,6 @@ class WorkflowOptimizer:
         jobs = self.workflow.get("jobs", {})
         for job_name, job in jobs.items():
             self._check_cache(job_name, job)
-            self._check_checkout_depth(job_name, job)
             self._check_checkout_version(job_name, job)
             self._check_timeout(job_name, job)
             self._check_runner(job_name, job)
@@ -39,12 +62,17 @@ class WorkflowOptimizer:
             self._check_unpinned_actions(job_name, job)
             self._check_artifact_retention(job_name, job)
             self._check_duplicate_install(job_name, job)
+            self._check_expression_injection(job_name, job)
+            self._check_deprecated_commands(job_name, job)
+            self._check_macos_runner_cost(job_name, job)
         self._check_concurrency()
         self._check_parallelism()
         self._check_trigger_filters()
         self._check_cancel_in_progress()
         self._check_permissions()
-        self.findings.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f.severity])
+        self._check_pull_request_target()
+        severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+        self.findings.sort(key=lambda f: severity_order.get(f.severity, 4))
         return self.findings
 
     def _get_steps(self, job: dict) -> list[dict]:
@@ -55,6 +83,8 @@ class WorkflowOptimizer:
 
     def _step_run(self, step: dict) -> str:
         return step.get("run", "")
+
+    # --- Rules ---
 
     def _check_cache(self, job_name: str, job: dict):
         steps = self._get_steps(job)
@@ -108,21 +138,6 @@ class WorkflowOptimizer:
             "java": 'Add cache to setup-java:\n  - uses: actions/setup-java@v4\n    with:\n      cache: "gradle"',
         }
         return suggestions.get(pkg, "Add actions/cache step for your dependency manager.")
-
-    def _check_checkout_depth(self, job_name: str, job: dict):
-        for step in self._get_steps(job):
-            uses = self._step_uses(step)
-            if "actions/checkout@" in uses:
-                with_block = step.get("with", {})
-                if not with_block or "fetch-depth" not in with_block:
-                    self.findings.append(Finding(
-                        rule="full-git-clone",
-                        severity="medium",
-                        message=f"Job '{job_name}' clones full git history.",
-                        suggestion='Add fetch-depth: 0 only if you need history. Otherwise add:\n  with:\n    fetch-depth: 1',
-                        estimated_savings_seconds=15,
-                        job=job_name,
-                    ))
 
     def _check_checkout_version(self, job_name: str, job: dict):
         for step in self._get_steps(job):
@@ -199,7 +214,7 @@ class WorkflowOptimizer:
                 chain = []
                 for name, deps in dependency_graph.items():
                     if deps:
-                        chain.append(f"{deps[0]} → {name}")
+                        chain.append(f"{deps[0]} -> {name}")
                 if chain:
                     self.findings.append(Finding(
                         rule="serial-jobs",
@@ -235,19 +250,31 @@ class WorkflowOptimizer:
             if "@" not in uses:
                 self.findings.append(Finding(
                     rule="unpinned-action",
-                    severity="medium",
+                    severity="high",
                     message=f"Job '{job_name}' uses '{uses}' without version pin.",
-                    suggestion=f"Pin to a specific version: {uses}@v1 (or a SHA for security).",
+                    suggestion=f"Pin to a commit SHA for supply-chain security: {uses}@<sha>",
                     job=job_name,
                 ))
             elif uses.endswith("@master") or uses.endswith("@main"):
                 self.findings.append(Finding(
                     rule="branch-pinned-action",
-                    severity="medium",
-                    message=f"Job '{job_name}' pins '{uses.split('@')[0]}' to a branch (mutable).",
-                    suggestion="Pin to a release tag or commit SHA for reproducibility.",
+                    severity="high",
+                    message=f"Job '{job_name}' pins '{uses.split('@')[0]}' to a branch (mutable, vulnerable to tag hijacking).",
+                    suggestion="Pin to a commit SHA for supply-chain security.",
                     job=job_name,
                 ))
+            else:
+                ref = uses.split("@")[1] if "@" in uses else ""
+                if ref and re.match(r"^v\d", ref) and not re.match(r"^[0-9a-f]{40}$", ref):
+                    action_name = uses.split("@")[0]
+                    if not action_name.startswith("actions/"):
+                        self.findings.append(Finding(
+                            rule="tag-pinned-action",
+                            severity="medium",
+                            message=f"Job '{job_name}' pins '{action_name}' to tag '{ref}' (mutable).",
+                            suggestion=f"Pin to a commit SHA for supply-chain security: {action_name}@<sha> # {ref}",
+                            job=job_name,
+                        ))
 
     def _check_artifact_retention(self, job_name: str, job: dict):
         for step in self._get_steps(job):
@@ -285,7 +312,7 @@ class WorkflowOptimizer:
                 rule="no-permissions",
                 severity="medium",
                 message="Workflow has no top-level permissions — defaults to broad read-write access.",
-                suggestion="Add least-privilege permissions:\npermissions:\n  contents: read\n  checks: write",
+                suggestion="Add least-privilege permissions:\npermissions:\n  contents: read",
             ))
 
     def _check_trigger_filters(self):
@@ -303,6 +330,86 @@ class WorkflowOptimizer:
                         estimated_savings_seconds=300,
                     ))
 
+    # --- New security rules ---
+
+    def _check_pull_request_target(self):
+        triggers = self.workflow.get("on", self.workflow.get(True, {}))
+        if not isinstance(triggers, dict):
+            return
+        if "pull_request_target" not in triggers:
+            return
+        jobs = self.workflow.get("jobs", {})
+        for job_name, job in jobs.items():
+            for step in self._get_steps(job):
+                uses = self._step_uses(step)
+                with_block = step.get("with", {})
+                if "actions/checkout@" in uses and isinstance(with_block, dict):
+                    ref = str(with_block.get("ref", ""))
+                    if "pull_request.head" in ref or "github.head_ref" in ref:
+                        self.findings.append(Finding(
+                            rule="dangerous-checkout",
+                            severity="critical",
+                            message=f"Job '{job_name}' checks out PR head in a pull_request_target workflow — exposes secrets to fork PRs.",
+                            suggestion="Never checkout untrusted PR code in pull_request_target. Use 'pull_request' trigger instead, or run untrusted code in a separate unprivileged workflow.",
+                            job=job_name,
+                        ))
+
+    def _check_expression_injection(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            if not run:
+                continue
+            for context in INJECTABLE_CONTEXTS:
+                pattern = context.replace(".*.", r"\.[^}]+\.")
+                if re.search(r"\$\{\{\s*" + pattern + r"\s*\}\}", run):
+                    self.findings.append(Finding(
+                        rule="expression-injection",
+                        severity="critical",
+                        message=f"Job '{job_name}' interpolates '${{{{ {context} }}}}' in a run: block — command injection via PR title/body/commit message.",
+                        suggestion=f"Pass the value as an environment variable instead:\n  env:\n    VALUE: ${{{{ {context} }}}}\n  run: echo \"$VALUE\"",
+                        job=job_name,
+                    ))
+                    break
+
+    def _check_deprecated_commands(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            run = self._step_run(step)
+            if not run:
+                continue
+            if "::set-output " in run or "::save-state " in run:
+                deprecated = "set-output" if "::set-output " in run else "save-state"
+                replacement = "$GITHUB_OUTPUT" if deprecated == "set-output" else "$GITHUB_STATE"
+                self.findings.append(Finding(
+                    rule="deprecated-commands",
+                    severity="medium",
+                    message=f"Job '{job_name}' uses deprecated '::{deprecated}' workflow command.",
+                    suggestion=f"Replace with {replacement}:\n  run: echo \"key=value\" >> {replacement}",
+                    job=job_name,
+                ))
+
+    def _check_macos_runner_cost(self, job_name: str, job: dict):
+        runs_on = job.get("runs-on", "")
+        if isinstance(runs_on, str) and "macos" in runs_on.lower():
+            steps = self._get_steps(job)
+            has_macos_specific = False
+            for step in steps:
+                run = self._step_run(step)
+                uses = self._step_uses(step)
+                if any(kw in run.lower() for kw in ["xcodebuild", "xcrun", "swift ", "brew ", "xctest", "ios", "macos"]):
+                    has_macos_specific = True
+                    break
+                if any(kw in uses.lower() for kw in ["apple", "xcode", "ios", "macos", "swift"]):
+                    has_macos_specific = True
+                    break
+            if not has_macos_specific:
+                self.findings.append(Finding(
+                    rule="expensive-macos-runner",
+                    severity="medium",
+                    message=f"Job '{job_name}' runs on macOS (10x Linux cost) but has no macOS-specific steps.",
+                    suggestion="Switch to ubuntu-latest unless macOS-specific behavior is being tested.",
+                    job=job_name,
+                ))
+
 
 def analyze_file(path: str) -> dict:
     p = Path(path)
@@ -319,6 +426,7 @@ def analyze_file(path: str) -> dict:
         "findings": [asdict(f) for f in findings],
         "summary": {
             "total_findings": len(findings),
+            "critical": sum(1 for f in findings if f.severity == "critical"),
             "high": sum(1 for f in findings if f.severity == "high"),
             "medium": sum(1 for f in findings if f.severity == "medium"),
             "low": sum(1 for f in findings if f.severity == "low"),
@@ -338,12 +446,17 @@ def print_report(result: dict):
         return
 
     savings_min = s["estimated_savings_seconds"] / 60
-    print(f"\n  Found {s['total_findings']} issues "
-          f"({s['high']} high, {s['medium']} medium, {s['low']} low)")
+    parts = []
+    if s.get("critical", 0):
+        parts.append(f"{s['critical']} critical")
+    parts.append(f"{s['high']} high")
+    parts.append(f"{s['medium']} medium")
+    parts.append(f"{s['low']} low")
+    print(f"\n  Found {s['total_findings']} issues ({', '.join(parts)})")
     print(f"  Estimated savings: ~{savings_min:.0f} min per run")
     print(f"{'='*60}\n")
 
-    icons = {"high": "HIGH", "medium": "MED ", "low": "LOW "}
+    icons = {"critical": "CRIT", "high": "HIGH", "medium": "MED ", "low": "LOW "}
 
     for i, f in enumerate(result["findings"], 1):
         icon = icons.get(f["severity"], "")
@@ -388,7 +501,7 @@ def main():
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 0.1.0",
+        version="%(prog)s 0.2.0",
     )
 
     args = parser.parse_args()
@@ -421,7 +534,9 @@ def main():
             print(f"  Potential savings: ~{total_savings // 60} min per run")
             print()
 
-    sys.exit(0 if all(r["summary"]["high"] == 0 for r in results) else 1)
+    has_critical = any(r["summary"].get("critical", 0) > 0 for r in results)
+    has_high = any(r["summary"]["high"] > 0 for r in results)
+    sys.exit(2 if has_critical else (1 if has_high else 0))
 
 
 if __name__ == "__main__":
