@@ -15,7 +15,7 @@ $ ci-optimizer .github/workflows/
   CI Optimizer — ci.yml
 ============================================================
 
-  Found 10 issues (2 critical, 3 high, 3 medium, 2 low)
+  Found 12 issues (2 critical, 3 high, 4 medium, 3 low)
   Estimated savings: ~7 min per run
 ============================================================
 
@@ -146,18 +146,22 @@ jobs:
 | `high-findings` | Number of high-severity findings |
 | `estimated-savings-seconds` | Estimated time savings per run |
 
-## 18 Rules
+## 22 Rules
 
-### Security (supply-chain & injection)
+### Security (supply-chain, injection & release)
 
 | Rule | Severity | What it catches |
 |---|---|---|
 | `dangerous-checkout` | Critical | `pull_request_target` with PR head checkout — exposes secrets to forks |
 | `expression-injection` | Critical | Untrusted input (`${{ github.event.*.title }}`) interpolated in `run:` blocks |
+| `release-unpinned-publisher` | Critical | Release workflow passes secrets to actions pinned to mutable refs |
 | `unpinned-action` | High | Actions without any version pin |
 | `branch-pinned-action` | High | Actions pinned to `@main`/`@master` (mutable) |
+| `secrets-to-mutable-action` | High | Secrets passed to third-party actions pinned to tags (not SHA) |
+| `release-no-environment` | High | Release workflow without environment protection (anyone with push access can release) |
+| `broad-permissions` | High/Medium | `write-all` or 4+ write scopes when fewer are needed |
 | `tag-pinned-action` | Medium | Third-party actions pinned to tags instead of commit SHAs |
-| `no-permissions` | Medium | Missing least-privilege permissions block |
+| `no-permissions` | Medium | Missing least-privilege permissions block (context-aware: suggests different permissions for test vs release vs deploy workflows) |
 
 ### Performance & Cost
 
@@ -166,7 +170,7 @@ jobs:
 | `missing-cache` | High | Dependencies installed without caching |
 | `docker-no-cache` | High | Docker builds without layer caching |
 | `serial-jobs` | High | Jobs chained that could run in parallel |
-| `no-concurrency` | Medium | No concurrency group (duplicate runs) |
+| `no-concurrency` | Medium | No concurrency group (pushing 3 commits starts 3 CI runs) |
 | `no-cancel-in-progress` | Medium | Concurrency without cancel-in-progress |
 | `no-path-filter` | Medium | Triggers on all file changes (docs changes run full CI) |
 | `expensive-macos-runner` | Medium | macOS runner (10x cost) for non-macOS-specific work |
@@ -214,7 +218,7 @@ Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer-bot) 
 
 ## How It Works
 
-CI Optimizer performs static analysis on your GitHub Actions YAML files. It pattern-matches against 18 rules covering security (supply-chain attacks, injection), caching, parallelism, and cost optimization. No network calls, no API keys, no telemetry.
+CI Optimizer performs static analysis on your GitHub Actions YAML files. It classifies each workflow (test, release, deploy, lint, docs) and applies 22 context-aware rules covering security (supply-chain attacks, injection, release pipeline), caching, parallelism, and cost optimization. No network calls, no API keys, no telemetry.
 
 **Speed**: Analyzes a 1,000-line workflow in under 100ms.
 **Zero config**: Works out of the box, no configuration needed.
