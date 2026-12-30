@@ -49,9 +49,11 @@ class WorkflowOptimizer:
         self.workflow = workflow
         self.filename = filename
         self.findings: list[Finding] = []
+        self._workflow_type: str = ""
 
     def analyze(self) -> list[Finding]:
         self.findings = []
+        self._workflow_type = self._classify_workflow()
         jobs = self.workflow.get("jobs", {})
         for job_name, job in jobs.items():
             self._check_cache(job_name, job)
@@ -65,15 +67,43 @@ class WorkflowOptimizer:
             self._check_expression_injection(job_name, job)
             self._check_deprecated_commands(job_name, job)
             self._check_macos_runner_cost(job_name, job)
+            self._check_secrets_to_third_party(job_name, job)
         self._check_concurrency()
         self._check_parallelism()
         self._check_trigger_filters()
         self._check_cancel_in_progress()
         self._check_permissions()
         self._check_pull_request_target()
+        self._check_broad_permissions()
+        self._check_release_workflow_security()
         severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         self.findings.sort(key=lambda f: severity_order.get(f.severity, 4))
         return self.findings
+
+    def _classify_workflow(self) -> str:
+        triggers = self.workflow.get("on", self.workflow.get(True, {}))
+        name = (self.workflow.get("name", "") + " " + self.filename).lower()
+        jobs = self.workflow.get("jobs", {})
+        all_steps_text = ""
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                all_steps_text += " " + step.get("uses", "") + " " + step.get("run", "")
+
+        if isinstance(triggers, dict) and ("release" in triggers or "workflow_dispatch" in triggers):
+            if any(kw in all_steps_text.lower() for kw in ["pypi", "npm publish", "cargo publish", "gh release", "goreleaser", "softprops/action-gh-release", "pypa/gh-action-pypi-publish"]):
+                return "release"
+        if isinstance(triggers, dict) and "release" in triggers:
+            return "release"
+        if any(kw in name for kw in ["release", "publish", "deploy"]):
+            if any(kw in all_steps_text.lower() for kw in ["publish", "release", "deploy", "pypi", "npm publish"]):
+                return "release"
+        if any(kw in name for kw in ["deploy", "staging", "production"]):
+            return "deploy"
+        if any(kw in name for kw in ["lint", "format", "style"]):
+            return "lint"
+        if any(kw in name for kw in ["doc", "pages"]):
+            return "docs"
+        return "test"
 
     def _get_steps(self, job: dict) -> list[dict]:
         return job.get("steps", [])
@@ -181,8 +211,8 @@ class WorkflowOptimizer:
                 self.findings.append(Finding(
                     rule="no-concurrency",
                     severity="medium",
-                    message="Workflow has no concurrency group — multiple runs on same branch waste minutes.",
-                    suggestion='Add at top level:\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true',
+                    message="Workflow has no concurrency group — pushing 3 commits quickly starts 3 full CI runs that all run to completion, wasting runner minutes.",
+                    suggestion='Add at top level to auto-cancel stale runs (only the latest commit runs):\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true',
                     estimated_savings_seconds=120,
                 ))
 
@@ -308,12 +338,50 @@ class WorkflowOptimizer:
 
     def _check_permissions(self):
         if "permissions" not in self.workflow:
+            suggestion = self._permissions_suggestion()
             self.findings.append(Finding(
                 rule="no-permissions",
                 severity="medium",
-                message="Workflow has no top-level permissions — defaults to broad read-write access.",
-                suggestion="Add least-privilege permissions:\npermissions:\n  contents: read",
+                message=f"Workflow has no top-level permissions — GITHUB_TOKEN defaults to broad read-write access. If any step is compromised, the token can push code, delete branches, or modify releases.",
+                suggestion=suggestion,
             ))
+
+    def _permissions_suggestion(self) -> str:
+        wt = self._workflow_type
+        jobs = self.workflow.get("jobs", {})
+        needs_pr_write = False
+        needs_pages_write = False
+        needs_packages_write = False
+        needs_id_token = False
+
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                uses = self._step_uses(step)
+                run = self._step_run(step)
+                if any(kw in uses for kw in ["peter-evans/create-or-update-comment", "marocchino/sticky-pull-request-comment", "thollander/actions-comment-pull-request"]):
+                    needs_pr_write = True
+                if "actions/deploy-pages" in uses or "peaceiris/actions-gh-pages" in uses:
+                    needs_pages_write = True
+                if "docker/build-push-action" in uses and "push" in str(step.get("with", {})):
+                    needs_packages_write = True
+                if "pypa/gh-action-pypi-publish" in uses:
+                    needs_id_token = True
+
+        if wt == "release":
+            perms = ["  contents: write    # create releases/tags"]
+            if needs_id_token:
+                perms.append("  id-token: write    # OIDC for trusted publishing (PyPI, npm)")
+            if needs_packages_write:
+                perms.append("  packages: write    # push container images")
+            return "Add least-privilege permissions for a release workflow:\npermissions:\n" + "\n".join(perms)
+
+        if wt == "deploy" or needs_pages_write:
+            return "Add least-privilege permissions for a deploy workflow:\npermissions:\n  contents: read\n  pages: write\n  id-token: write    # for GitHub Pages deployment"
+
+        if needs_pr_write:
+            return "Add least-privilege permissions:\npermissions:\n  contents: read\n  pull-requests: write  # for PR comments"
+
+        return "Add least-privilege permissions:\npermissions:\n  contents: read"
 
     def _check_trigger_filters(self):
         triggers = self.workflow.get("on", self.workflow.get(True, {}))
@@ -409,6 +477,108 @@ class WorkflowOptimizer:
                     suggestion="Switch to ubuntu-latest unless macOS-specific behavior is being tested.",
                     job=job_name,
                 ))
+
+    def _check_secrets_to_third_party(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            uses = self._step_uses(step)
+            if not uses or uses.startswith("./") or uses.startswith("actions/"):
+                continue
+            with_block = step.get("with", {})
+            if not isinstance(with_block, dict):
+                continue
+            env_block = step.get("env", {})
+            all_values = list(with_block.values()) + list(env_block.values())
+            for val in all_values:
+                val_str = str(val)
+                secrets = re.findall(r"\$\{\{\s*secrets\.(\w+)\s*\}\}", val_str)
+                for secret_name in secrets:
+                    if secret_name == "GITHUB_TOKEN":
+                        continue
+                    action_name = uses.split("@")[0] if "@" in uses else uses
+                    ref = uses.split("@")[1] if "@" in uses else "unpinned"
+                    if not re.match(r"^[0-9a-f]{40}$", ref):
+                        self.findings.append(Finding(
+                            rule="secrets-to-mutable-action",
+                            severity="high",
+                            message=f"Job '{job_name}' passes secret '{secret_name}' to third-party action '{action_name}' pinned to mutable ref '{ref}'. A compromised tag update could steal this secret.",
+                            suggestion=f"Pin '{action_name}' to a commit SHA when passing secrets:\n  {action_name}@<full-sha> # {ref}",
+                            job=job_name,
+                        ))
+                        break
+
+    def _check_broad_permissions(self):
+        perms = self.workflow.get("permissions", None)
+        if perms is None:
+            return
+        if isinstance(perms, str) and perms.strip() in ("write-all", "read-all|write-all"):
+            self.findings.append(Finding(
+                rule="broad-permissions",
+                severity="high",
+                message="Workflow uses 'permissions: write-all' — grants maximum GITHUB_TOKEN access to every scope.",
+                suggestion="Restrict to only the permissions this workflow needs:\npermissions:\n  contents: read",
+            ))
+            return
+        if not isinstance(perms, dict):
+            return
+        write_scopes = [k for k, v in perms.items() if isinstance(v, str) and "write" in v]
+        if len(write_scopes) >= 4:
+            self.findings.append(Finding(
+                rule="broad-permissions",
+                severity="medium",
+                message=f"Workflow grants write access to {len(write_scopes)} scopes ({', '.join(write_scopes)}). Most workflows need at most 1-2 write scopes.",
+                suggestion="Review each scope — does this workflow actually modify " + ", ".join(write_scopes) + "? Remove write access from scopes it doesn't use.",
+            ))
+
+    def _check_release_workflow_security(self):
+        if self._workflow_type != "release":
+            return
+        triggers = self.workflow.get("on", self.workflow.get(True, {}))
+        jobs = self.workflow.get("jobs", {})
+
+        has_env_protection = any(
+            isinstance(job.get("environment"), (str, dict))
+            for job in jobs.values()
+        )
+
+        has_manual_approval = False
+        if isinstance(triggers, dict) and "workflow_dispatch" in triggers:
+            has_manual_approval = True
+
+        if not has_env_protection and not has_manual_approval:
+            tag_triggered = False
+            if isinstance(triggers, dict):
+                push = triggers.get("push", {})
+                if isinstance(push, dict) and push.get("tags"):
+                    tag_triggered = True
+                if "release" in triggers:
+                    tag_triggered = True
+            if tag_triggered:
+                self.findings.append(Finding(
+                    rule="release-no-environment",
+                    severity="high",
+                    message="Release workflow publishes artifacts but has no environment protection. Anyone with push access can trigger a release by pushing a tag.",
+                    suggestion="Add an environment with required reviewers to gate releases:\n  jobs:\n    publish:\n      environment: release  # configure required reviewers in repo Settings > Environments",
+                ))
+
+        for job_name, job in jobs.items():
+            for step in self._get_steps(job):
+                uses = self._step_uses(step)
+                if not uses or uses.startswith("./") or uses.startswith("actions/"):
+                    continue
+                with_block = step.get("with", {})
+                env_block = step.get("env", {})
+                all_values = " ".join(str(v) for v in list(with_block.values()) + list(env_block.values()))
+                if "secrets." in all_values:
+                    ref = uses.split("@")[1] if "@" in uses else ""
+                    if not re.match(r"^[0-9a-f]{40}$", ref):
+                        action_name = uses.split("@")[0] if "@" in uses else uses
+                        self.findings.append(Finding(
+                            rule="release-unpinned-publisher",
+                            severity="critical",
+                            message=f"Release job '{job_name}' passes secrets to '{action_name}' pinned to mutable ref '{ref}'. A supply-chain attack could steal publishing credentials.",
+                            suggestion=f"In release workflows, ALWAYS pin actions that receive secrets to a commit SHA:\n  {action_name}@<full-sha> # {ref}",
+                            job=job_name,
+                        ))
 
 
 def analyze_file(path: str) -> dict:
