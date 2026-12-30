@@ -15,7 +15,7 @@ $ ci-optimizer .github/workflows/
   CI Optimizer — ci.yml
 ============================================================
 
-  Found 8 issues (3 high, 3 medium, 2 low)
+  Found 10 issues (2 critical, 3 high, 3 medium, 2 low)
   Estimated savings: ~7 min per run
 ============================================================
 
@@ -102,7 +102,7 @@ ci-optimizer .github/workflows/ci.yml
 # JSON output (for CI integration)
 ci-optimizer --json
 
-# Exit code 1 if high-severity issues found
+# Exit codes: 0 = clean, 1 = high severity, 2 = critical (security)
 ci-optimizer && echo "Clean!" || echo "Issues found"
 ```
 
@@ -146,7 +146,20 @@ jobs:
 | `high-findings` | Number of high-severity findings |
 | `estimated-savings-seconds` | Estimated time savings per run |
 
-## 14 Rules
+## 18 Rules
+
+### Security (supply-chain & injection)
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `dangerous-checkout` | Critical | `pull_request_target` with PR head checkout — exposes secrets to forks |
+| `expression-injection` | Critical | Untrusted input (`${{ github.event.*.title }}`) interpolated in `run:` blocks |
+| `unpinned-action` | High | Actions without any version pin |
+| `branch-pinned-action` | High | Actions pinned to `@main`/`@master` (mutable) |
+| `tag-pinned-action` | Medium | Third-party actions pinned to tags instead of commit SHAs |
+| `no-permissions` | Medium | Missing least-privilege permissions block |
+
+### Performance & Cost
 
 | Rule | Severity | What it catches |
 |---|---|---|
@@ -155,15 +168,14 @@ jobs:
 | `serial-jobs` | High | Jobs chained that could run in parallel |
 | `no-concurrency` | Medium | No concurrency group (duplicate runs) |
 | `no-cancel-in-progress` | Medium | Concurrency without cancel-in-progress |
-| `no-path-filter` | Medium | Triggers on all file changes |
-| `no-permissions` | Medium | Missing least-privilege permissions |
-| `full-git-clone` | Medium | Full git history cloned unnecessarily |
-| `unpinned-action` | Medium | Actions without version pin |
+| `no-path-filter` | Medium | Triggers on all file changes (docs changes run full CI) |
+| `expensive-macos-runner` | Medium | macOS runner (10x cost) for non-macOS-specific work |
+| `deprecated-commands` | Medium | `::set-output`/`::save-state` (deprecated, will stop working) |
 | `duplicate-install` | Medium | Multiple dependency installs in one job |
 | `no-timeout` | Low | No timeout-minutes (runaway builds) |
-| `unpinned-runner` | Low | Using `ubuntu-latest` instead of pinned |
+| `unpinned-runner` | Low | Using `ubuntu-latest` instead of pinned version |
 | `outdated-checkout` | Low | Old checkout action version |
-| `no-artifact-retention` | Low | Artifacts without retention-days |
+| `no-artifact-retention` | Low | Artifacts without retention-days (default 90 days) |
 
 ## Real-World Results
 
@@ -202,7 +214,7 @@ Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer-bot) 
 
 ## How It Works
 
-CI Optimizer performs static analysis on your GitHub Actions YAML files. It pattern-matches against 14 rules covering caching, parallelism, security, and cost optimization. No network calls, no API keys, no telemetry.
+CI Optimizer performs static analysis on your GitHub Actions YAML files. It pattern-matches against 18 rules covering security (supply-chain attacks, injection), caching, parallelism, and cost optimization. No network calls, no API keys, no telemetry.
 
 **Speed**: Analyzes a 1,000-line workflow in under 100ms.
 **Zero config**: Works out of the box, no configuration needed.
