@@ -197,6 +197,18 @@ We ran CI Optimizer against some of the most popular open-source projects:
 
 Even well-maintained projects have optimization opportunities hiding in their CI.
 
+## Adopted By
+
+Projects that merged CI Optimizer recommendations:
+
+| Project | Stars | What was improved |
+|---|---|---|
+| [charmbracelet/bubbletea](https://github.com/charmbracelet/bubbletea) | 29k+ | Permissions, concurrency, timeouts |
+
+> *"Tighter permissions and no more piled up CI runs, love it :)"* — bubbletea maintainer
+
+[Open PRs →](https://github.com/pulls?q=is%3Apr+author%3Ashiftline-tw+is%3Aopen) — more projects reviewing CI Optimizer suggestions.
+
 ## Reusable Workflow
 
 Call CI Optimizer from any repo with zero setup:
