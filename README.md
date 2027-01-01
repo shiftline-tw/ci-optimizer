@@ -146,7 +146,7 @@ jobs:
 | `high-findings` | Number of high-severity findings |
 | `estimated-savings-seconds` | Estimated time savings per run |
 
-## 22 Rules
+## 24 Rules
 
 ### Security (supply-chain, injection & release)
 
@@ -170,15 +170,17 @@ jobs:
 | `missing-cache` | High | Dependencies installed without caching |
 | `docker-no-cache` | High | Docker builds without layer caching |
 | `serial-jobs` | High | Jobs chained that could run in parallel |
-| `no-concurrency` | Medium | No concurrency group (pushing 3 commits starts 3 CI runs) |
+| `no-concurrency` | Medium | No concurrency group (pushing 3 commits starts 3 CI runs). Skipped for release/deploy workflows |
 | `no-cancel-in-progress` | Medium | Concurrency without cancel-in-progress |
-| `no-path-filter` | Medium | Triggers on all file changes (docs changes run full CI) |
+| `matrix-no-fail-fast` | Medium | Large matrix with fail-fast disabled — all jobs run even after first failure |
+| `no-path-filter` | Medium | Triggers on all file changes (docs changes run full CI). Skipped for release/deploy workflows |
 | `expensive-macos-runner` | Medium | macOS runner (10x cost) for non-macOS-specific work |
 | `deprecated-commands` | Medium | `::set-output`/`::save-state` (deprecated, will stop working) |
 | `duplicate-install` | Medium | Multiple dependency installs in one job |
 | `no-timeout` | Low | No timeout-minutes (runaway builds) |
 | `unpinned-runner` | Low | Using `ubuntu-latest` instead of pinned version |
 | `outdated-checkout` | Low | Old checkout action version |
+| `continue-on-error` | Low | Step with continue-on-error: true silently ignores failures |
 | `no-artifact-retention` | Low | Artifacts without retention-days (default 90 days) |
 
 ## Real-World Results
@@ -230,7 +232,7 @@ Install the [CI Optimizer GitHub App](https://github.com/apps/ci-optimizer-bot) 
 
 ## How It Works
 
-CI Optimizer performs static analysis on your GitHub Actions YAML files. It classifies each workflow (test, release, deploy, lint, docs) and applies 22 context-aware rules covering security (supply-chain attacks, injection, release pipeline), caching, parallelism, and cost optimization. No network calls, no API keys, no telemetry.
+CI Optimizer performs static analysis on your GitHub Actions YAML files. It classifies each workflow (test, release, deploy, lint, docs) and applies 24 context-aware rules covering security (supply-chain attacks, injection, release pipeline), caching, parallelism, and cost optimization. No network calls, no API keys, no telemetry.
 
 **Speed**: Analyzes a 1,000-line workflow in under 100ms.
 **Zero config**: Works out of the box, no configuration needed.
