@@ -68,6 +68,8 @@ class WorkflowOptimizer:
             self._check_deprecated_commands(job_name, job)
             self._check_macos_runner_cost(job_name, job)
             self._check_secrets_to_third_party(job_name, job)
+            self._check_matrix_fail_fast(job_name, job)
+            self._check_continue_on_error(job_name, job)
         self._check_concurrency()
         self._check_parallelism()
         self._check_trigger_filters()
@@ -205,6 +207,8 @@ class WorkflowOptimizer:
             ))
 
     def _check_concurrency(self):
+        if self._workflow_type in ("release", "deploy"):
+            return
         if "concurrency" not in self.workflow:
             triggers = self.workflow.get("on", self.workflow.get(True, {}))
             if isinstance(triggers, dict) and ("push" in triggers or "pull_request" in triggers):
@@ -229,6 +233,8 @@ class WorkflowOptimizer:
                 ))
 
     def _check_parallelism(self):
+        if self._workflow_type in ("release", "deploy"):
+            return
         jobs = self.workflow.get("jobs", {})
         if len(jobs) >= 2:
             dependency_graph = {}
@@ -384,19 +390,26 @@ class WorkflowOptimizer:
         return "Add least-privilege permissions:\npermissions:\n  contents: read"
 
     def _check_trigger_filters(self):
+        if self._workflow_type in ("release", "deploy"):
+            return
         triggers = self.workflow.get("on", self.workflow.get(True, {}))
-        if isinstance(triggers, dict):
-            push = triggers.get("push", {})
-            pr = triggers.get("pull_request", {})
-            if isinstance(push, dict) and not push.get("paths") and not push.get("paths-ignore"):
-                if isinstance(pr, dict) and not pr.get("paths") and not pr.get("paths-ignore"):
-                    self.findings.append(Finding(
-                        rule="no-path-filter",
-                        severity="medium",
-                        message="Workflow triggers on all file changes — runs even when only docs/README change.",
-                        suggestion='Add path filters to skip unnecessary runs:\non:\n  push:\n    paths-ignore:\n      - "**.md"\n      - "docs/**"',
-                        estimated_savings_seconds=300,
-                    ))
+        if not isinstance(triggers, dict):
+            return
+        if "release" in triggers or "workflow_dispatch" in triggers:
+            return
+        push = triggers.get("push", {})
+        if isinstance(push, dict) and push.get("tags"):
+            return
+        pr = triggers.get("pull_request", {})
+        if isinstance(push, dict) and not push.get("paths") and not push.get("paths-ignore"):
+            if isinstance(pr, dict) and not pr.get("paths") and not pr.get("paths-ignore"):
+                self.findings.append(Finding(
+                    rule="no-path-filter",
+                    severity="medium",
+                    message="Workflow triggers on all file changes — runs even when only docs/README change.",
+                    suggestion='Add path filters to skip unnecessary runs:\non:\n  push:\n    paths-ignore:\n      - "**.md"\n      - "docs/**"',
+                    estimated_savings_seconds=300,
+                ))
 
     # --- New security rules ---
 
@@ -475,6 +488,43 @@ class WorkflowOptimizer:
                     severity="medium",
                     message=f"Job '{job_name}' runs on macOS (10x Linux cost) but has no macOS-specific steps.",
                     suggestion="Switch to ubuntu-latest unless macOS-specific behavior is being tested.",
+                    job=job_name,
+                ))
+
+    def _check_matrix_fail_fast(self, job_name: str, job: dict):
+        strategy = job.get("strategy", {})
+        if not isinstance(strategy, dict):
+            return
+        matrix = strategy.get("matrix", {})
+        if not isinstance(matrix, dict):
+            return
+        combo_count = 1
+        for key, val in matrix.items():
+            if key in ("include", "exclude"):
+                continue
+            if isinstance(val, list):
+                combo_count *= len(val)
+        if combo_count >= 5 and strategy.get("fail-fast") is False:
+            self.findings.append(Finding(
+                rule="matrix-no-fail-fast",
+                severity="medium",
+                message=f"Job '{job_name}' runs a {combo_count}-combination matrix with fail-fast disabled — all {combo_count} jobs run even after the first failure.",
+                suggestion="Remove 'fail-fast: false' or set it to true. The default (true) cancels remaining matrix jobs on first failure, saving minutes.",
+                estimated_savings_seconds=combo_count * 30,
+                job=job_name,
+            ))
+
+    def _check_continue_on_error(self, job_name: str, job: dict):
+        for step in self._get_steps(job):
+            if step.get("continue-on-error") is True:
+                run = self._step_run(step)
+                uses = self._step_uses(step)
+                step_id = step.get("name") or step.get("id") or uses or run[:40]
+                self.findings.append(Finding(
+                    rule="continue-on-error",
+                    severity="low",
+                    message=f"Job '{job_name}' step '{step_id}' uses continue-on-error: true — failures in this step are silently ignored.",
+                    suggestion="Remove continue-on-error unless you intentionally want to ignore failures. If needed, use 'if: failure()' on a later step to handle errors explicitly.",
                     job=job_name,
                 ))
 
