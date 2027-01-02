@@ -206,6 +206,7 @@ Projects that merged CI Optimizer recommendations:
 | Project | Stars | What was improved |
 |---|---|---|
 | [charmbracelet/bubbletea](https://github.com/charmbracelet/bubbletea) | 29k+ | Permissions, concurrency, timeouts |
+| [Delgan/loguru](https://github.com/Delgan/loguru) | 20k+ | Permissions, concurrency, timeouts, pip cache |
 
 > *"Tighter permissions and no more piled up CI runs, love it :)"* — bubbletea maintainer
 
