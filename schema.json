@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CI Optimizer workflow reports",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "file",
+      "findings",
+      "summary"
+    ],
+    "properties": {
+      "file": {
+        "type": "string"
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/finding"
+        }
+      },
+      "summary": {
+        "$ref": "#/$defs/summary"
+      }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule",
+        "severity",
+        "message",
+        "suggestion",
+        "estimated_savings_seconds",
+        "job",
+        "step"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "suggestion": {
+          "type": "string"
+        },
+        "estimated_savings_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "job": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_findings",
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "estimated_savings_seconds"
+      ],
+      "properties": {
+        "total_findings": {
+          "$ref": "#/$defs/count"
+        },
+        "critical": {
+          "$ref": "#/$defs/count"
+        },
+        "high": {
+          "$ref": "#/$defs/count"
+        },
+        "medium": {
+          "$ref": "#/$defs/count"
+        },
+        "low": {
+          "$ref": "#/$defs/count"
+        },
+        "estimated_savings_seconds": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
